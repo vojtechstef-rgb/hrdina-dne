@@ -13,6 +13,9 @@ const FX = {
   win: () => seq([523, 523, 523, 659, 784, 0, 659, 784], .1, .18, 'square', .05), lose: () => seq([392, 330, 262, 196], .16, .25, 'square', .05), skill: () => { noise(ac.currentTime, .2, .05); tone(300, ac.currentTime, .2, 'triangle', .1, 900); },
   boss: () => seq([110, 0, 104, 0, 98, 98], .14, .3, 'sawtooth', .06), heal: () => seq([440, 554, 659], .06, .16, 'triangle', .08),
 };
+// Jemné cvaknutí telefonu: přepínač v Safari dává haptickou odezvu i webu. Jinde se nic nestane.
+let hap = null;
+export function haptic() { if (!on) return; try { if (navigator.vibrate) return void navigator.vibrate(12); if (!hap) { hap = document.createElement('label'); hap.setAttribute('aria-hidden', 'true'); hap.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none'; hap.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(hap); } hap.click(); } catch { } }
 export const sfx = n => { if (on && ac?.state === 'running') try { FX[n]?.(); } catch { } };
 // Krátká smyčka: basa a melodie v mollové pentatonice, pro každou oblast jiný základ.
 const MEL = [[0, 7, 12, 10, 7, 5, 3, 5, 7, 0, 3, 5, 7, 10, 7, 0], [12, 10, 7, 0, 5, 7, 10, 0, 12, 15, 12, 10, 7, 5, 3, 0]];

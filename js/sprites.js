@@ -519,8 +519,18 @@ const headS = ['...hhhhhh...', '..hhhhhhhh..', '..hhhhhsss..', '..hhhsssss..', '
 const mirr = a => a.map(r => r + [...r].reverse().join(''));
 const legs = { i: ['...ppppppp'.slice(0, 6) + 'pppp..', '..ppp..ppp..', '..ooo..ooo..'], a: ['..pppppppp..', '..ppp..ooo..', '..ooo.......'], b: ['..pppppppp..', '..ooo..ppp..', '.......ooo..'] };
 const legsS = { i: ['....pppp....', '....pppp....', '....ooooo...'], a: ['...ppppp....', '..ppp.ppp...', '..oo...ooo..'], b: ['....pppp....', '...pppp.....', '...ooopp....'] };
+// Pokrývky hlavy: up = kolik řádků přečnívá nad hlavu, zbytek ji překrývá.
+export const HAT = {
+  santa: [2, ['....RRRR.WW.', '...RRRRRRWW.', '..RRRRRRRR..', '.WWWWWWWWWW.'], { R: '#e0364a', W: '#ffffff' }],
+  straw: [2, ['....YYYY....', '...YYYYYY...', '...RRRRRR...', 'YYYYYYYYYYYY'], { Y: '#f0cc6a', R: '#d8455a' }],
+  cat: [2, ['.K........K.', '.KP......PK.', '.KKKHHHHKKK.'], { K: '#3e3450', P: '#f68fbe' }],
+  wizard: [4, ['.......B....', '.....BBBB...', '....BBBBB...', '...BBYBBBB..', '...YYYYYYY..', '.BBBBBBBBBB.'], { B: '#5a3fb0', Y: '#ffc83d' }],
+  horns: [3, ['W..........W', 'WW........WW', '.WWMMMMMMWW.', '..MMMMMMMM..', '.YYYYYYYYYY.'], { W: '#fff6e0', M: '#8e98ac', Y: '#c98a24' }],
+  crown: [2, ['.Y..Y..Y..Y.', '.YY.YYYY.YY.', '.YYRYYYYBYY.'], { Y: '#ffc83d', R: '#f05444', B: '#4fc0f7' }],
+  fire: [4, ['....O...O...', '..O.OO.OO...', '..OOYO.OYO..', '.OOYYOOYYOO.', '.YYWYYYYWYY.'], { O: '#ff6a2d', Y: '#ffc83d', W: '#fff6c0' }],
+};
 export function heroSprite(look, { helm = -1, armor = -1, boots = -1 } = {}) {
-  const hair = HAIR[look.hair % HAIR.length], cl = CLOTH[look.cloth % CLOTH.length], A = armor >= 0 ? METAL[armor] : [cl, dark(cl)];
+  const hat = HAT[look.hat]; if (hat) helm = -1; const hair = HAIR[look.hair % HAIR.length], cl = CLOTH[look.cloth % CLOTH.length], A = armor >= 0 ? METAL[armor] : [cl, dark(cl)];
   const pal = { h: helm >= 0 ? METAL[helm][0] : hair, s: SKIN[look.skin % SKIN.length], k: '#2b1b2e', a: A[0], b: A[1], d: '#6a4030', p: '#4a4468', o: boots >= 0 ? METAL[boots][1] : '#5a3a30' };
   const out = {};
   const mk = (h, b, l, s) => {
@@ -529,6 +539,7 @@ export function heroSprite(look, { helm = -1, armor = -1, boots = -1 } = {}) {
     // dlouhé vlasy visí zpod helmy i bez ní
     const R = rows.map((r, y) => { r = [...r]; if (look.long && y >= 5 && y <= 8) { if (s === 'd') { if (r[1] === '.' || y < 9) r[1] = 'H'; r[10] = 'H'; } else if (s === 'u') for (let x = 2; x < 10; x++) r[x] = 'H'; else { r[2] = 'H'; r[3] = 'H'; } } if (helm >= 0 && y === 3 && s !== 'u') r = r.map(c => c === 'h' ? 'h' : c); return r.join(''); });
     if (helm >= 0) R[2] = R[2].replace(/h/g, 'q'); p.q = helm >= 0 ? METAL[helm][1] : hair;
+    if (hat) { Object.assign(p, hat[2]); const n = hat[0]; for (let i = 0; i < n; i++) R.unshift('............'); hat[1].forEach((row, y) => { R[y] = [...R[y]].map((c, x) => row[x] === '.' ? c : row[x]).join(''); }); }
     return draw(R, p);
   };
   for (const f of ['i', 'a', 'b']) { out['d' + f] = mk(mirr(headD), mirr(bodyD), legs[f], 'd'); out['u' + f] = mk(mirr(headU), mirr(bodyU), legs[f], 'u'); out['r' + f] = mk(headS, bodyS, legsS[f], 's'); out['l' + f] = flip(out['r' + f]); }

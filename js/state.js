@@ -8,13 +8,13 @@ let timer = 0;
 
 export function fresh() {
   return {
-    v: 1, name: '', look: { hair: 0, skin: 0, cloth: 0, long: 0 }, created: R.dayKey(), lastDay: R.dayKey(),
+    v: 1, name: '', look: { hair: 0, skin: 0, cloth: 0, long: 0, hat: '' }, created: R.dayKey(), lastDay: R.dayKey(),
     xp: 0, coins: 30, energy: 80, potions: 2, attr: { sil: 0, vit: 0, mys: 0, kaz: 0, srd: 0 },
     habits: [], todos: [], log: {}, streak: 0, best: 0, shields: 1,
     gear: { weapon: null, helm: null, armor: null, boots: null, amulet: null }, bag: [],
     world: { x: 0, y: 0, hp: 1, bosses: [], camps: [0], chests: [], treasure: '', zone: 0, ng: 0 }, tower: 1,
     quests: { day: '', list: [] }, shop: { day: '', items: [] }, week: '', ach: {}, friends: [], hashes: [], village: {}, guide: 0, vow: null, focus: null,
-    stats: { done: 0, good: 0, perfect: 0, photos: 0, kills: 0, duels: 0, legend: 0, coins: 0, back: 0, vows: 0, focus: 0 }, set: { sound: 1, music: 0, badge: 0 }, seen: {},
+    stats: { done: 0, good: 0, perfect: 0, photos: 0, kills: 0, duels: 0, legend: 0, coins: 0, back: 0, vows: 0, focus: 0, mobs: {} }, set: { sound: 1, music: 0, badge: 0 }, seen: {},
   };
 }
 // ---------- IndexedDB: fotky a záložní kopie stavu ----------
@@ -178,6 +178,8 @@ export const xmas = (d = new Date()) => (d.getMonth() === 11 && d.getDate() >= 1
 export const giftReady = (d = new Date()) => d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 31 && !S.seen['gift' + d.getFullYear()];
 export function openGift() { if (!giftReady()) return null; S.seen['gift' + new Date().getFullYear()] = 1; const L = level(), it = R.makeItem(L + 2, { slot: 'amulet', rar: 3 }); it.name = 'Vánoční hvězda'; const out = { coins: 240, energy: 100, item: it }, g = gain(out); save(); return { ...out, ...g }; }
 
+/** Nově odemčené pokrývky hlavy (každá se ohlásí jednou). */
+export function newHats() { const got = S.seen.hats ||= []; const out = R.HATS.filter(h => !got.includes(h.id) && h.f(S)); if (out.length) { got.push(...out.map(h => h.id)); save(1); } return out; }
 // ---------- První kroky, vesnice, slib, soustředění, ohlédnutí ----------
 export const guideReady = () => S.guide < R.GUIDE.length && !!R.GUIDE[S.guide][1](S);
 export function claimGuide() {

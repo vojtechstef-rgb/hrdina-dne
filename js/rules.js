@@ -224,7 +224,7 @@ export const ACH = [
   ['b4', 'V půlce cesty', 'Poraz 4 bosse', S => S.world.bosses.filter(Boolean).length >= 4], ['b8', 'Konec prokrastinace', 'Poraz Lenoru', S => !!S.world.bosses[7]], ['t10', 'Pod zemí', '10. patro podzemí', S => S.tower > 10],
   ['t40', 'Hluboko pod zemí', '40. patro podzemí', S => S.tower > 40], ['leg', 'Legenda', 'Získej legendární předmět', S => !!S.stats.legend], ['duel', 'Přátelské klání', 'Vyhraj souboj s kamarádem', S => S.stats.duels >= 1],
   ['back', 'Zpátky v sedle', 'Splň úkol hned po nepovedeném dni', S => !!S.stats.back], ['vow', 'Slovo hrdiny', 'Dodrž slib', S => !!S.stats.vows], ['med', 'Mistr řemesla', 'Získej u návyku zlatou medaili', S => S.habits.some(h => h.medal >= 2)],
-  ['focus', 'Hluboký ponor', 'Dokonči 10 soustředění', S => S.stats.focus >= 10], ['vil', 'Stavitel', 'Postav celou vesnici', S => Object.keys(S.village).length >= 8], ['ng', 'Noční můra', 'Začni svět znovu, těžší', S => S.world.ng >= 1],
+  ['focus', 'Hluboký ponor', 'Dokonči 10 soustředění', S => S.stats.focus >= 10], ['vil', 'Stavitel', 'Postav celou vesnici', S => Object.keys(S.village).length >= 8], ['bst', 'Přírodopisec', 'Splň 8 karet v bestiáři', S => cards(S) >= 8], ['bst2', 'Kompletní bestiář', 'Splň všech 24 karet', S => cards(S) >= 24], ['ng', 'Noční můra', 'Začni svět znovu, těžší', S => S.world.ng >= 1],
 ];
 
 // ---------- První kroky: jeden úkol po druhém, ať nováčka hra nezahltí ----------
@@ -235,12 +235,23 @@ export const GUIDE = [
   ['Splň všechny dnešní návyky a poraz denního bosse', S => !!S.seen.daily, 'souboje'], ['Poraz Kance Zítráka na konci Slunné louky', S => !!S.world.bosses[0] || !!S.world.ng, 'svet'],
 ];
 
+// ---------- Bestiář: 25 poražených kusů = splněná karta ----------
+export const CARD = 25;
+export const cards = S => Object.values(S.stats.mobs || {}).filter(n => n >= CARD).length;
+
 // ---------- Vesnice: kam jdou coiny a proč se vracet ----------
 export const VILLAGE = [
   { id: 'bench', name: 'Lavička u ohně', text: 'Ať je kde vydechnout.', cost: 60, key: 3 }, { id: 'flags', name: 'Slavnostní praporky', text: 'Každý splněný den je svátek.', cost: 150, key: 10 },
   { id: 'lamps', name: 'Lucerny', text: 'Po setmění svítí na cestu.', cost: 280, key: 20 }, { id: 'well', name: 'Studna', text: 'Připomene ti pít vodu.', cost: 480, key: 35 },
   { id: 'garden', name: 'Zahrádka', text: 'Roste pomalu a každý den. Jako ty.', cost: 750, key: 55 }, { id: 'mill', name: 'Větrný mlýn', text: 'Točí se, i když zrovna odpočíváš.', cost: 1300, key: 80 },
   { id: 'tower', name: 'Hodinová věž', text: 'Ukazuje skutečný čas.', cost: 2400, key: 120 }, { id: 'statue', name: 'Socha hrdiny', text: 'Vypadá povědomě, že?', cost: 4500, key: 180 },
+];
+
+// ---------- Pokrývky hlavy: odměna, která je vidět ----------
+export const HATS = [
+  { id: 'santa', name: 'Vánoční čepice', how: 'Rozbal dárek pod stromečkem.', f: S => Object.keys(S.seen).some(k => k.startsWith('gift')) }, { id: 'straw', name: 'Slamák', how: 'Drž sérii 7 dní.', f: S => S.best >= 7 },
+  { id: 'cat', name: 'Kočičí uši', how: 'Splň 50 úkolů.', f: S => S.stats.done >= 50 }, { id: 'wizard', name: 'Kouzelnický klobouk', how: 'Vyfoť 20 důkazů.', f: S => S.stats.photos >= 20 },
+  { id: 'horns', name: 'Přilba s rohy', how: 'Poraz 4 bosse.', f: S => S.world.bosses.filter(Boolean).length >= 4 || S.world.ng > 0 }, { id: 'crown', name: 'Koruna', how: 'Drž sérii 66 dní.', f: S => S.best >= 66 }, { id: 'fire', name: 'Ohnivá koruna', how: 'Poraz Lenoru, paní Prokrastinace.', f: S => !!S.world.bosses[7] || S.world.ng > 0 },
 ];
 
 // ---------- Medaile za vytrvalost u jednoho návyku ----------
@@ -263,7 +274,7 @@ export function readCode(code) {
   try {
     const a = JSON.parse(unb64(m[1])); const n = (v, lo, hi) => { v = Number(v); if (!Number.isFinite(v)) throw 0; return clamp(v, lo, hi); };
     const L = a[9] || {};
-    return { name: String(a[1]).slice(0, 16), level: n(a[2], 1, 999), atk: n(a[3], 1, 1e6), hp: n(a[4], 1, 1e7), crit: n(a[5], 0, .7), critDmg: n(a[6], 1, 6), def: n(a[7], 0, .7), ls: n(a[8], 0, .6), look: { hair: n(L.hair || 0, 0, 9) | 0, skin: n(L.skin || 0, 0, 9) | 0, cloth: n(L.cloth || 0, 0, 9) | 0, long: L.long ? 1 : 0 }, streak: n(a[10], 0, 99999), helm: n(a[11], -1, 4) | 0, armor: n(a[12], -1, 4) | 0, weapon: ['sword', 'axe', 'hammer', 'dagger', 'staff'].includes(a[13]) ? a[13] : 'sword', pet: n(a[14], 0, 4) | 0 };
+    return { name: String(a[1]).slice(0, 16), level: n(a[2], 1, 999), atk: n(a[3], 1, 1e6), hp: n(a[4], 1, 1e7), crit: n(a[5], 0, .7), critDmg: n(a[6], 1, 6), def: n(a[7], 0, .7), ls: n(a[8], 0, .6), look: { hair: n(L.hair || 0, 0, 9) | 0, skin: n(L.skin || 0, 0, 9) | 0, cloth: n(L.cloth || 0, 0, 9) | 0, long: L.long ? 1 : 0, hat: HATS.some(h => h.id === L.hat) ? L.hat : '' }, streak: n(a[10], 0, 99999), helm: n(a[11], -1, 4) | 0, armor: n(a[12], -1, 4) | 0, weapon: ['sword', 'axe', 'hammer', 'dagger', 'staff'].includes(a[13]) ? a[13] : 'sword', pet: n(a[14], 0, 4) | 0 };
   } catch { return null; }
 }
 

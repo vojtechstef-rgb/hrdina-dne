@@ -86,6 +86,7 @@ function kill(m) {
   m.dead = .001; m.hp = 0; sfx('die'); burst(m.x, m.y - 6, ['#fff6e0', '#c9c3d4', '#8a8498'], 12, 80); const S = St.S;
   if (m.boss) return bossKill(m);
   m.resp = 14 + Math.random() * 14; S.stats.kills++; St.quest('kill'); if (m.gold) St.quest('elite');
+  const kc = S.stats.mobs[m.id] = (S.stats.mobs[m.id] || 0) + 1; if (kc === R.CARD) { const c = Math.round(60 * R.scale(m.lv)); St.gain({ coins: c }); hooks.toast(`Karta splněna: ${R.MOBS[m.id].name}. +${c} coinů`, '#ffe27a', 'star'); }
   if (S.energy < 1) { text(m.x, m.y - 18, 'bez energie', '#8fb8d8'); tired(); return; }
   S.energy -= 1; const xp = R.mobXp(m.lv) * (m.gold ? 4 : 1); reward({ xp }); if (xp >= .75) text(m.x, m.y - 26, `+${Math.round(xp)} XP`, '#a8f05a');
   const coins = Math.max(1, Math.round(R.mobCoins(m.lv) * stats.coin * (.7 + Math.random() * .6) * (m.gold ? 6 : 1))), n = Math.min(m.gold ? 8 : 3, coins); for (let i = 0; i < n; i++) drop(m, 'coin', { n: Math.floor(coins / n) + (i < coins % n ? 1 : 0) });

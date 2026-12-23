@@ -910,14 +910,16 @@ bbbbbbbbbb
 bbbbbbbbbb
 b........b`, { b: '#8a5238', w: '#fff', r: '#4fa4f7' }],
   water: [`
-w......w
+......r.
+.....r..
+wwwwrwww
+w...r..w
+wbbbrbbw
+wbcbbbbw
+wbcbbbbw
+wbcbbbbw
 wbbbbbbw
-wbcbbbbw
-wbcbbbbw
-.wbcbbw.
-.wbbbbw.
-.wbbbbw.
-.wwwwww.`, { w: '#d9ecff', b: '#3f9af0', c: '#c8f0ff' }],
+wwwwwwww`, { w: '#d9ecff', b: '#3f9af0', c: '#c8f0ff', r: '#f05444' }],
   gym: [`
 .k......k.
 kkk....kkk
@@ -1126,6 +1128,53 @@ kppwpwppk
 kpppwpppk
 kpppppppk
 .kkkkkkk.`, { k: '#8a5238', p: '#4db88a', w: '#fff' }];
+I.gift = [`
+..rr.rr..
+.r..r..r.
+gggrrrggg
+gggrrrggg
+ggggrgggg
+wgggrgggw
+ggggrgggg
+gwggrggwg
+ggggrgggg`, { g: '#4db84a', r: '#e8455a', w: '#dff7c8' }];
+I.xmas = [`
+........y
+.......yy
+......yyy
+........g
+.......gg
+......ggr
+.....gggg
+......bgg
+.....gggg
+....ggygg
+...gggggg
+....ggggr
+...gbgggg
+..ggggggg
+.gggrggyg
+gggggggggg
+.......dd
+.......dd`, { y: '#ffd23e', g: '#2f8f4a', r: '#f0503a', b: '#4fa4f7', d: '#7a4a30' }, 1];
+I.sound = [`
+...w..w..
+..ww...w.
+wwww.w..w
+wwww..w.w
+wwww..w.w
+wwww.w..w
+..ww...w.
+...w..w..`, { w: '#fff6e0' }];
+I.cal = [`
+.k....k..
+rrrrrrrrr
+rrrrrrrrr
+wwwwwwwww
+wkwkwkwkw
+wwwwwwwww
+wkwkwkwww
+wwwwwwwww`, { r: '#e8455a', w: '#fff6e0', k: '#8a7a78' }];
 export const HABIT_ICONS = ['bed', 'water', 'gym', 'walk', 'book', 'lang', 'food', 'broom', 'work', 'nophone', 'calm', 'people', 'pen', 'tooth', 'moon', 'shower', 'music', 'code', 'money', 'plant', 'sun', 'pill', 'dog', 'star'];
 const cache = {};
 export const iconCanvas = n => { const [r, p, m] = I[n] || I.star; return (cache[n] ||= { c: draw(r, p, { m }) }).c; };

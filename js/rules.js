@@ -32,14 +32,14 @@ export const levelOf = xp => { let l = 1; while (xp >= xpNeed(l)) { xp -= xpNeed
 export const scale = l => 1 + 0.12 * (l - 1);
 
 // ---------- Odměny za skutečný život ----------
-export const ENERGY_MAX = 200;
-export const DIFF = { 1: { name: 'Snadný', xp: 18, coins: 8, energy: 12 }, 2: { name: 'Střední', xp: 30, coins: 14, energy: 18 }, 3: { name: 'Těžký', xp: 50, coins: 24, energy: 28 } };
+export const ENERGY_MAX = 400;
+export const DIFF = { 1: { name: 'Snadný', xp: 18, coins: 8, energy: 24 }, 2: { name: 'Střední', xp: 30, coins: 14, energy: 36 }, 3: { name: 'Těžký', xp: 50, coins: 24, energy: 56 } };
 export const streakBonus = s => Math.min(0.5, s * 0.02);
 export const FULL_REWARDS_PER_DAY = 12;
 export function habitReward({ diff, level, streak, onTime, photo, doneToday }) {
   const d = DIFF[diff] || DIFF[2];
   const m = (1 + streakBonus(streak) + (onTime ? 0.25 : 0) + (photo ? 0.4 : 0)) * (doneToday >= FULL_REWARDS_PER_DAY ? 0.25 : 1);
-  return { xp: Math.round(d.xp * scale(level) * m), coins: Math.round(d.coins * scale(level) * m), energy: Math.round(d.energy * (doneToday >= FULL_REWARDS_PER_DAY ? 0.25 : 1)) + (photo ? 5 : 0), attr: (doneToday >= FULL_REWARDS_PER_DAY ? 0 : diff) + (photo ? 1 : 0) };
+  return { xp: Math.round(d.xp * scale(level) * m), coins: Math.round(d.coins * scale(level) * m), energy: Math.round(d.energy * (doneToday >= FULL_REWARDS_PER_DAY ? 0.25 : 1)) + (photo ? 10 : 0), attr: (doneToday >= FULL_REWARDS_PER_DAY ? 0 : diff) + (photo ? 1 : 0) };
 }
 /** Den se počítá do série, když je splněno aspoň 60 % naplánovaných návyků. */
 export const goodDay = (done, total) => total > 0 && done / total >= 0.6 - 1e-9;
@@ -153,8 +153,8 @@ export const DAILY = [
   ['Pondělní Mrzout', 'bear', 'Víkend měl být delší.'], ['Úterní Únava', 'queen', 'Kafe už nepomáhá, co?'], ['Středeční Stres', 'dragon', 'Nestíháš! Nestíháš!'], ['Čtvrteční Chaos', 'dwarf', 'Kam jsem to jen dal…'],
   ['Páteční Pokušení', 'pharaoh', 'Pro dnešek už stačilo.'], ['Sobotní Lenoch', 'boar', 'Gauč volá tvoje jméno.'], ['Nedělní Nuda', 'vodnik', 'Ještě jeden díl. A další.']];
 export const mobStats = lv => ({ hp: 20 + 13 * lv + 1.15 * lv * lv, dmg: 4 + 2.6 * lv + 0.1 * lv * lv });
-export const mobXp = lv => 0.75 * scale(lv);
-export const mobCoins = lv => 1 + 0.45 * lv;
+export const mobXp = lv => 0.38 * scale(lv);
+export const mobCoins = lv => 0.6 + 0.23 * lv;
 export const bossStats = lv => { const m = mobStats(lv); return { hp: m.hp * 13, dmg: m.dmg * 1.3 }; };
 export const zoneBossLevel = z => ZONES[z].lv[1] + 1;
 export const bossCoins = z => Math.round(120 * scale(zoneBossLevel(z)));
@@ -173,7 +173,7 @@ export function fight(A, B, r = Math.random) {
   }
   return { win: hp[1] <= 0 || (hp[0] > 0 && hp[0] / A.hp > hp[1] / B.hp), log };
 }
-export const TOWER_COST = 10;
+export const TOWER_COST = 20;
 export function towerEnemy(f) {
   const boss = f % 10 === 0, z = Math.min(7, Math.floor((f - 1) / 10)), lv = 1 + (f - 1) * 0.62, m = mobStats(lv), Z = ZONES[z];
   const id = boss ? Z.boss : Z.mobs[(f * 7) % 3];
@@ -181,16 +181,16 @@ export function towerEnemy(f) {
   return { id, boss, zone: z, lv: Math.round(lv), name: boss ? `Ozvěna: ${BOSSES[id].name}` : MOBS[id].name, hp: Math.round(m.hp * 2.3 * k), atk: Math.round(m.dmg * 1.05 * k), crit: 0.08, critDmg: 1.7, def: 0.05 };
 }
 export const towerReward = f => ({ coins: Math.round((f % 10 === 0 ? 60 : 16) * scale(1 + f * 0.6)), xp: Math.round((f % 10 === 0 ? 24 : 7) * scale(1 + f * 0.6)), item: f % 5 === 0 });
-export function dailyBoss(day, level) {
+export function dailyBoss(day, level, easy) {
   const [name, id, say] = DAILY[dow(day)], m = mobStats(level);
-  return { id, name, say, boss: true, lv: level, hp: Math.round(m.hp * 3.2), atk: Math.round(m.dmg * 1.15), crit: 0.08, critDmg: 1.7, def: 0.05 };
+  return { id, name, say, boss: true, lv: level, hp: Math.round(m.hp * (easy ? 1.15 : 3.2)), atk: Math.round(m.dmg * (easy ? .55 : 1.15)), crit: 0.08, critDmg: 1.7, def: 0.05 };
 }
 export const dailyReward = level => ({ coins: Math.round(70 * scale(level)), xp: Math.round(45 * scale(level)) });
 
 // ---------- Úkoly ve hře ----------
 export const QUESTS = [
-  { id: 'kill', text: n => `Poraz ${plural(n, 'příšeru', 'příšery', 'příšer')} ve světě`, n: [20, 35] },
-  { id: 'coins', text: n => `Posbírej ${n} coinů ve světě`, n: [40, 80], sc: 1 },
+  { id: 'kill', text: n => `Poraz ${plural(n, 'příšeru', 'příšery', 'příšer')} ve světě`, n: [30, 60] },
+  { id: 'coins', text: n => `Posbírej ${n} coinů ve světě`, n: [30, 60], sc: 1 },
   { id: 'elite', text: n => `Poraz ${plural(n, 'zlatou příšeru', 'zlaté příšery', 'zlatých příšer')}`, n: [1, 2] },
   { id: 'tower', text: n => `Vyhraj ${plural(n, 'souboj', 'souboje', 'soubojů')} v podzemí`, n: [1, 3] },
   { id: 'upgrade', text: n => `Vylepši vybavení ${n}× u kováře`, n: [1, 2] },
@@ -202,7 +202,7 @@ export function rollQuests(day, S) {
   while (out.length < 3 && pool.length) {
     const q = pool.splice(Math.floor(r() * pool.length), 1)[0];
     let n = Math.round(q.n[0] + r() * (q.n[1] - q.n[0])); if (q.sc) n = Math.round(n * scale(L) / 5) * 5;
-    out.push({ id: q.id, n, have: 0, claimed: false, coins: Math.round(30 * scale(L)), energy: 10 });
+    out.push({ id: q.id, n, have: 0, claimed: false, coins: Math.round(30 * scale(L)), energy: 20 });
   }
   return out;
 }

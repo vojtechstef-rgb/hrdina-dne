@@ -9,11 +9,11 @@ let timer = 0;
 export function fresh() {
   return {
     v: 1, name: '', look: { hair: 0, skin: 0, cloth: 0, long: 0 }, created: R.dayKey(), lastDay: R.dayKey(),
-    xp: 0, coins: 30, energy: 40, potions: 2, attr: { sil: 0, vit: 0, mys: 0, kaz: 0, srd: 0 },
+    xp: 0, coins: 30, energy: 80, potions: 2, attr: { sil: 0, vit: 0, mys: 0, kaz: 0, srd: 0 },
     habits: [], todos: [], log: {}, streak: 0, best: 0, shields: 1,
     gear: { weapon: null, helm: null, armor: null, boots: null, amulet: null }, bag: [],
     world: { x: 0, y: 0, hp: 1, bosses: [], camps: [0], chests: [], treasure: '', zone: 0 }, tower: 1,
-    quests: { day: '', list: [] }, shop: { day: '', items: [] }, ach: {}, friends: [], hashes: [],
+    quests: { day: '', list: [] }, shop: { day: '', items: [] }, week: '', ach: {}, friends: [], hashes: [],
     stats: { done: 0, good: 0, perfect: 0, photos: 0, kills: 0, duels: 0, legend: 0, coins: 0 }, set: { sound: 1, music: 0, badge: 0 }, seen: {},
   };
 }
@@ -75,7 +75,7 @@ export function rollover() {
     rep = { day: k, ...p, before, streak: S.streak, shield: shield || rep?.shield, lost: rep?.lost || (before > 0 && S.streak === 0 && p.total > 0 ? before : 0) };
     k = R.addDays(k, 1);
   }
-  S.lastDay = now; S.world.hp = 1; S.energy = Math.max(S.energy, 15);
+  S.lastDay = now; S.world.hp = 1; S.energy = Math.max(S.energy, 30);
   save(); return rep?.total ? rep : null;
 }
 
@@ -110,8 +110,8 @@ function finish(h, e, photo) {
 export function addProof(h, photo) {
   const e = dayLog().h[h.id]; if (!e?.r?.length || e.r[4]) return null;
   const n = Math.max(0, (dayLog().n || 1) - 1), base = R.habitReward({ diff: h.diff, level: level(), streak: S.streak, onTime: !!e.r[5], photo: false, doneToday: n }), full = R.habitReward({ diff: h.diff, level: level(), streak: S.streak, onTime: !!e.r[5], photo: true, doneToday: n });
-  const d = { xp: full.xp - base.xp, coins: full.coins - base.coins, energy: 5, attr: 1 }, g = gain(d);
-  S.attr[h.cat] += 1; e.photo = photo; e.r = [e.r[0] + d.xp, e.r[1] + d.coins, e.r[2] + 5, e.r[3] + 1, 1, e.r[5]]; S.stats.photos++; quest('photo'); save(); return { ...d, photo: true, ...g };
+  const d = { xp: full.xp - base.xp, coins: full.coins - base.coins, energy: 10, attr: 1 }, g = gain(d);
+  S.attr[h.cat] += 1; e.photo = photo; e.r = [e.r[0] + d.xp, e.r[1] + d.coins, e.r[2] + 10, e.r[3] + 1, 1, e.r[5]]; S.stats.photos++; quest('photo'); save(); return { ...d, photo: true, ...g };
 }
 export function untick(h) {
   const l = dayLog(), e = l.h[h.id]; if (!e?.n) return false;
@@ -131,7 +131,7 @@ export function untickTodo(t) {
 }
 export function openChest(i) {
   const l = dayLog(), p = progress(); if (l.c[i] || !R.chestReady(i, p.done, p.total)) return null;
-  l.c[i] = 1; const s = R.scale(level()), rw = [{ coins: 12, energy: 8 }, { coins: 28, energy: 12, potion: 1 }, { coins: 50, energy: 25, xp: 25 }][i];
+  l.c[i] = 1; const s = R.scale(level()), rw = [{ coins: 12, energy: 16 }, { coins: 28, energy: 24, potion: 1 }, { coins: 50, energy: 50, xp: 25 }][i];
   const out = { coins: Math.round(rw.coins * s), energy: rw.energy, potion: rw.potion || 0, xp: Math.round((rw.xp || 0) * s) };
   if (i === 2 || (i === 1 && Math.random() < 0.35)) { const luck = R.heroStats(S).luck; out.item = R.makeItem(level() + (i === 2 ? 1 : 0), { luck: luck + (i === 2 ? 1.2 : 0), rar: i === 2 ? Math.max(1, R.rollRarity(Math.random, luck + 1.2)) : undefined }); }
   const g = gain(out); save(); return { ...out, ...g };
@@ -161,3 +161,14 @@ export function equipBest() { let n = 0; for (const slot of Object.keys(R.SLOTS)
 export function upgrade(it) { const c = R.upgradeCost(it); if ((it.plus || 0) >= R.MAX_PLUS || S.coins < c) return false; S.coins -= c; it.plus = (it.plus || 0) + 1; quest('upgrade'); save(); return true; }
 /** Nově splněné úspěchy (odměna 25 coinů × měřítko). */
 export function checkAch() { const out = []; for (const [id, name, text, f] of R.ACH) if (!S.ach[id] && f(S)) { S.ach[id] = today(); const c = Math.round(25 * R.scale(level())); S.coins += c; out.push({ name, text, coins: c }); } if (out.length) save(1); return out; }
+
+// ---------- Týdenní výzva a vánoční dárek ----------
+export function week() {
+  const now = today(), mon = R.addDays(now, -R.dow(now)); let plan = 0, done = 0;
+  for (let i = 0; i < 7; i++) { const k = R.addDays(mon, i), hs = habitsOn(k); plan += hs.length; done += hs.filter(h => isDone(h, k)).length; }
+  const goal = Math.max(Math.min(plan, 5), Math.ceil(plan * .75)); return { key: mon, plan, done, goal, ready: plan > 0 && done >= goal, claimed: S.week === mon, left: 7 - R.dow(now) };
+}
+export function claimWeek() { const w = week(); if (!w.ready || w.claimed) return null; S.week = w.key; const L = level(), out = { coins: Math.round(120 * R.scale(L)), energy: 80, item: R.makeItem(L + 2, { rar: Math.random() < .3 ? 3 : 2 }) }, g = gain(out); save(); return { ...out, ...g }; }
+export const xmas = (d = new Date()) => (d.getMonth() === 11 && d.getDate() >= 18) || (d.getMonth() === 0 && d.getDate() <= 6);
+export const giftReady = (d = new Date()) => d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 31 && !S.seen['gift' + d.getFullYear()];
+export function openGift() { if (!giftReady()) return null; S.seen['gift' + new Date().getFullYear()] = 1; const L = level(), it = R.makeItem(L + 2, { slot: 'amulet', rar: 3 }); it.name = 'Vánoční hvězda'; const out = { coins: 240, energy: 100, item: it }, g = gain(out); save(); return { ...out, ...g }; }

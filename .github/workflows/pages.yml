@@ -30,7 +30,10 @@ jobs:
       url: ${{ steps.d.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Testy pravidel
+        run: node --test tests/*.test.mjs
       - uses: actions/configure-pages@v5
+      - run: sed -i "s/__BUILD__/${GITHUB_SHA::10}/" sw.js && rm -rf tools tests
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .

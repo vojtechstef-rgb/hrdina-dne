@@ -1,7 +1,7 @@
 // Čipové zvuky bez souborů. iPhone je pustí až po prvním klepnutí.
 let ac = null, on = 1, mus = null;
 export const setSound = v => { on = v; };
-export function unlock() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } } if (ac.state === 'suspended') ac.resume().catch(() => { }); }
+export function unlock() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } } if (ac.state !== 'running') ac.resume().catch(() => { }); }
 function tone(f, t, d, type = 'square', v = .05, to) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02); }
 function noise(t, d, v = .05) { const n = ac.sampleRate * d | 0, b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(ac.destination); s.start(t); }
 const seq = (ns, step, d, type, v) => ns.forEach((n, i) => n && tone(n, ac.currentTime + i * step, d, type, v));

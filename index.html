@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Hrdina dne</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hrdina dne">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14343c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+@font-face{font-family:Pixelify;src:url(fonts/pixelify-ext.woff2) format('woff2');unicode-range:U+0100-02FF,U+1E00-1EFF;font-weight:400 700}
+@font-face{font-family:Pixelify;src:url(fonts/pixelify.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F;font-weight:400 700}
+*{box-sizing:border-box}
+body{margin:0;word-spacing:.18em;min-height:100dvh;background:#14343c;color:#fff6e0;font:18px/1.45 Pixelify,system-ui,sans-serif;display:grid;place-content:center;justify-items:center;text-align:center;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))}
+img{width:144px;height:144px;image-rendering:pixelated;border-radius:28px}
+h1{font-size:40px;line-height:1.05;margin:20px 0 12px}
+p{max-width:32ch;margin:0 0 12px}
+.ok{color:#8ee34a;font-size:22px}
+</style>
+</head>
+<body>
+<img src="icons/icon-180.png" alt="">
+<h1>Hrdina dne</h1>
+<p id="a" class="ok"></p>
+<p id="b"></p>
+<script>
+const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+document.getElementById('a').textContent = app ? 'Instalace funguje!' : 'Stránka funguje. Teď instalace:';
+document.getElementById('b').textContent = app
+  ? 'Můžeš jít spát. Hra se sem ráno nahraje sama, ikonu znovu přidávat nemusíš.'
+  : 'V Safari klepni na Sdílet a pak na Přidat na plochu. Potom aplikaci otevři z ikony na ploše.';
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

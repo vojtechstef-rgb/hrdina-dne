@@ -5,7 +5,13 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export const cap = s => s[0].toUpperCase() + s.slice(1);
 let onClose = null;
 export function sheet(html, { mid = 0, close, label = 'Okno' } = {}) { $('#toasts').innerHTML = ''; const v = $('#veil'), old = onClose; onClose = null; old?.(); v.className = mid ? 'mid' : ''; v.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`; v.hidden = false; onClose = close || null; return v.firstChild; }
-export function closeSheet() { const v = $('#veil'); if (v.hidden) return; v.hidden = true; v.innerHTML = ''; const f = onClose; onClose = null; f?.(); }
+export function closeSheet() { const v = $('#veil'); if (v.hidden) return; v.hidden = true; v.innerHTML = ''; const f = onClose; onClose = null; f?.(); flush(); }
+// Oslavy jdou po jedné: další se ukáže, až když hráč zavře tu předchozí.
+const queue = []; export const flow = { busy: () => false };
+export const soon = (f, ms = 0) => { queue.push(f); setTimeout(flush, ms); };
+let lastTap = 0, waiting = 0; document.addEventListener('pointerdown', () => { lastTap = Date.now(); }, { passive: true, capture: true });
+/** Neruší uprostřed odklikávání: počká vteřinu od posledního klepnutí. */
+export function flush() { clearTimeout(waiting); if (!queue.length) return; waiting = setTimeout(() => { if (!queue.length || sheetOpen() || flow.busy()) return; if (Date.now() - lastTap < 950) return flush(); queue.shift()(); }, 200); }
 export const sheetOpen = () => !$('#veil').hidden;
 export const title = (t, sub = '') => `<div class="row"><div class="grow"><h2>${t}</h2>${sub ? `<p class="muted">${sub}</p>` : ''}</div><button class="x" data-a="close" aria-label="Zavřít">×</button></div>`;
 export function toast(text, { icon, color, btn, act, ms = 2600, html, tag } = {}) {

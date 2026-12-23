@@ -5,12 +5,13 @@ import * as Sp from './sprites.js';
 import * as St from './state.js';
 import { sfx, music } from './audio.js';
 const { TS, W, H } = M, I = (x, y) => y * W + x, C = k => [(k % W) * TS + 8, (k / W | 0) * TS + 12];
+const NG = () => St.S.world.ng || 0, KEY = z => R.zoneKey(z, NG());
 const TAU = Math.PI * 2, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export const hooks = { hud() { }, toast() { }, action() { }, zone() { }, tired() { }, level() { }, bossDown() { }, bossLocked() { }, died() { } };
 export let map = null, ground = null, miniMap = null;
 let props, houses, camp0, camp1, board, npcs = [], cvs, g, S2 = 4, vw = 0, vh = 0, raf = 0, last = 0, time = 0, running = false, paused = false;
-let hero, HS, stats, mobs = [], shots = [], drops = [], parts = [], texts = [], marks = [], shake = 0, cam = { x: 0, y: 0 }, boss = null, pet = null, saveT = 0, tiredT = 0, near = null, zoneI = -1, combo = 0, night = 0;
+let hero, HS, stats, mobs = [], shots = [], drops = [], parts = [], texts = [], marks = [], shake = 0, cam = { x: 0, y: 0 }, boss = null, pet = null, saveT = 0, tiredT = 0, near = null, zoneI = -1, combo = 0, nightT = 0;
 export const input = { dx: 0, dy: 0, auto: false };
 export const cds = { spin: 0, dash: 0, rage: 0 };
 export const SKILLS = { spin: { lv: 3, cd: 6, name: 'Vír' }, dash: { lv: 6, cd: 4, name: 'Úskok' }, rage: { lv: 12, cd: 20, name: 'Hněv' } };
@@ -18,13 +19,13 @@ export const SKILLS = { spin: { lv: 3, cd: 6, name: 'Vír' }, dash: { lv: 6, cd:
 export function init() {
   if (map) return;
   map = M.generate(); ground = M.paint(map); miniMap = M.mini(map); props = M.propSet();
-  const hr = new Date().getHours(); night = hr >= 21 || hr < 6 ? .34 : hr >= 19 || hr < 7 ? .16 : 0;
-  houses = M.HOUSES.map(h => ({ ...h, c: M.house(h, night > 0) })); camp0 = M.campSprite(false); camp1 = M.campSprite(true); board = M.boardSprite();
+  const hr = new Date().getHours(); nightT = hr >= 21 || hr < 6 ? .34 : hr >= 19 || hr < 7 ? .16 : 0;
+  houses = M.HOUSES.map(h => ({ ...h, c: M.house(h, nightT > 0) })); camp0 = M.campSprite(false); camp1 = M.campSprite(true); board = M.boardSprite();
   const npc = (x, y, look, gear, id, label) => ({ x: x * TS + 8, y: y * TS + 12, c: Sp.heroSprite(look, gear).di, id, label });
   npcs = [npc(4, 16, { hair: 3, skin: 1, cloth: 1, long: 1 }, {}, 'shop', 'Obchod'), npc(10, 16, { hair: 4, skin: 2, cloth: 4 }, { armor: 0 }, 'smith', 'Kovář'), { x: 13 * TS, y: 17 * TS + 4, c: board, id: 'board', label: 'Úkoly' }];
   spawnAll();
 }
-const lvAt = (Z, k) => { const [a, b] = R.ZONES[Z.z].lv; return a + Math.round((Z.dist.get(k) / Z.maxD) * (b - a)); };
+const lvAt = (Z, k) => { const [a, b] = R.zoneLv(Z.z, NG()); return a + Math.round((Z.dist.get(k) / Z.maxD) * (b - a)); };
 function newMob(Z, k, id, extra = {}) {
   const lv = extra.lv || lvAt(Z, k), b = R.MOBS[id], s = R.mobStats(lv), [x, y] = C(k), gold = extra.gold ?? Math.random() < .045;
   return { id, z: Z.z, k, x, y, hx: x, hy: y, lv, max: Math.round(s.hp * b.hp * (gold ? 2 : 1)), hp: Math.round(s.hp * b.hp * (gold ? 2 : 1)), dmg: s.dmg * b.dmg, spd: b.spd, ai: b.ai, gold, r: Sp.MOB[id].w / 2, st: 'idle', t: Math.random() * 2, cd: 0, face: 1, hit: 0, kx: 0, ky: 0, vx: 0, vy: 0, dead: 0, ph: Math.random() * 9, ...extra, gold };
@@ -34,7 +35,7 @@ function spawnAll() {
   for (const Z of map.zones) { const r = R.rngFrom(77 + Z.z), n = 22, used = []; let c = 0; while (used.length < n && c++ < 900) { const k = Z.spots[r() * Z.spots.length | 0]; if (used.some(u => Math.hypot(u % W - k % W, (u / W | 0) - (k / W | 0)) < 4)) continue; used.push(k); const f = Z.dist.get(k) / Z.maxD, ids = R.ZONES[Z.z].mobs; mobs.push(newMob(Z, k, ids[Math.min(2, Math.floor(f * 2.2 + r() * 1.2))])); } }
 }
 function makeBoss(z) {
-  if (St.S.world.bosses[z]) return null; const Z = map.zones[z], lv = R.zoneBossLevel(z), s = R.bossStats(lv), id = R.ZONES[z].boss;
+  if (St.S.world.bosses[z]) return null; const Z = map.zones[z], lv = R.zoneBossLevel(z, NG()), s = R.bossStats(lv), id = R.ZONES[z].boss;
   return { boss: true, id, z, x: Z.arena[0] * TS + 8, y: Z.arena[1] * TS + 14, hx: Z.arena[0] * TS + 8, hy: Z.arena[1] * TS + 14, lv, max: Math.round(s.hp), hp: Math.round(s.hp), dmg: s.dmg, spd: 30, r: Sp.MOB[id].w * .75, st: 'sleep', t: 0, cd: 0, face: 1, hit: 0, kx: 0, ky: 0, vx: 0, vy: 0, dead: 0, ph: 0, ai: 'boss', n: 0 };
 }
 const T = (px, py) => { const x = px / TS | 0, y = py / TS | 0; return x < 0 || y < 0 || x >= W || y >= H ? M.WALL : map.T[I(x, y)]; };
@@ -58,11 +59,13 @@ export function start(canvas) {
   resize(); running = true; paused = false; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); hooks.hud();
 }
 export function stop() { if (!running) return; running = false; cancelAnimationFrame(raf); persist(); music(false); St.saveNow(); }
+/** Začne svět znovu s příšerami o 38 úrovní silnějšími. */
+export function nightmare() { const w = St.S.world; w.ng = NG() + 1; w.bosses = []; w.camps = [0]; w.chests = []; w.x = 0; boss = null; spawnAll(); applyGates(); hero.x = M.VILLAGE.x * TS; hero.y = M.VILLAGE.y * TS + 8; zoneI = -1; St.saveNow(); }
 export const pause = p => { paused = p; if (!p) last = performance.now(); };
 export const isRunning = () => running;
 function persist() { const w = St.S?.world; if (!w || !hero) return; w.x = Math.round(hero.x); w.y = Math.round(hero.y); w.hp = R.clamp(hero.hp / stats.hp, 0, 1); }
 export function resize() { if (!cvs) return; const d = Math.min(3, devicePixelRatio || 1), b = cvs.getBoundingClientRect(); cvs.width = Math.round(b.width * d); cvs.height = Math.round(b.height * d); S2 = Math.max(1, Math.round(cvs.width / 172)); if (b.width > 600) S2 = Math.max(1, Math.round(cvs.width / 380)); vw = cvs.width / S2; vh = cvs.height / S2; g.imageSmoothingEnabled = false; }
-function loop(t) { if (!running) return; const dt = Math.min(.05, (t - last) / 1000); last = t; if (!paused) { time += dt; update(dt); } render(); raf = requestAnimationFrame(loop); }
+function loop(t) { if (!running) return; const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; if (!paused) { time += dt; update(dt); } render(); raf = requestAnimationFrame(loop); }
 /** Pro testy: odehraje simulaci bez vykreslování. */
 export const step = (sec, dt = 1 / 30) => { for (let i = 0; i < sec / dt; i++) { time += dt; update(dt); } };
 export const debug = () => ({ hero, mobs, boss, stats, drops, shots, zone: zoneI });
@@ -72,7 +75,7 @@ const burst = (x, y, col, n = 8, v = 60) => { for (let i = 0; i < n && parts.len
 
 // ---------- Boj ----------
 function hurtMob(m, mult = 1, src = hero) {
-  if (m.dead) return; if (m.boss && m.st === 'sleep') { if (St.lifetime() < R.ZONES[m.z].key) { if (!m.tell || time - m.tell > 2) { m.tell = time; text(m.x, m.y - 40, 'Chráněný!', '#a8d8f0', 1); hooks.bossLocked(m.z); } return; } wake(m); }
+  if (m.dead) return; if (m.boss && m.st === 'sleep') { if (St.lifetime() < KEY(m.z)) { if (!m.tell || time - m.tell > 2) { m.tell = time; text(m.x, m.y - 40, 'Chráněný!', '#a8d8f0', 1); hooks.bossLocked(m.z); } return; } wake(m); }
   const crit = Math.random() < stats.crit, d = Math.max(1, Math.round(stats.atk * mult * (.9 + Math.random() * .2) * (crit ? stats.critDmg : 1)));
   m.hp -= d; m.hit = .12; m.prov = true; if (m.st === 'idle' || m.st === 'back') m.st = 'chase';
   const a = Math.atan2(m.y - src.y, m.x - src.x), k = m.boss ? 12 : crit ? 150 : 90; m.kx = Math.cos(a) * k; m.ky = Math.sin(a) * k;
@@ -100,8 +103,8 @@ function take(d) {
 }
 function bossKill(m) {
   const S = St.S, z = m.z; shake = 8; S.world.bosses[z] = R.dayKey(); S.stats.kills++; shots = []; marks = [];
-  const L = R.levelOf(S.xp).level; reward({ xp: 60 * R.scale(R.zoneBossLevel(z)) }); for (let i = 0; i < 14; i++) drop(m, 'coin', { n: Math.round(R.bossCoins(z) / 14) });
-  drop(m, 'item', { it: R.makeItem(Math.max(R.zoneBossLevel(z), Math.min(L, R.zoneBossLevel(z) + 3)) + 1, { rar: z >= 5 ? 3 : R.rollRarity(Math.random, 4) < 2 ? 2 : 3 }) });
+  const L = R.levelOf(S.xp).level; reward({ xp: 60 * R.scale(R.zoneBossLevel(z, NG())) }); for (let i = 0; i < 14; i++) drop(m, 'coin', { n: Math.round(R.bossCoins(z, NG()) / 14) });
+  drop(m, 'item', { it: R.makeItem(Math.max(R.zoneBossLevel(z, NG()), Math.min(L, R.zoneBossLevel(z, NG()) + 3)) + 1, { rar: z >= 5 ? 3 : R.rollRarity(Math.random, 4) < 2 ? 2 : 3 }) });
   applyGates(); if (z < 7) for (const k of map.zones[z].gate) burst(...C(k), ['#a8d8f0', '#f07af0', '#fff'], 14, 90);
   sfx('win'); music(S.set.music, zoneI); St.saveNow(); hooks.hud(); setTimeout(() => hooks.bossDown(z), 1500);
 }
@@ -132,7 +135,7 @@ function update(dt) {
   for (const k in cds) cds[k] = Math.max(0, cds[k] - dt);
   if (hero.dead) { hero.dead -= dt; if (hero.dead <= 0) revive(); fx(dt); return; }
   // oblast
-  const z = M.zoneAt(hero.x / TS | 0, hero.y / TS | 0); if (z !== zoneI) { zoneI = z; St.S.world.zone = z; boss = makeBoss(z); hooks.zone(R.ZONES[z].name, `úroveň ${R.ZONES[z].lv[0]}–${R.ZONES[z].lv[1]}`); music(St.S.set.music, z); }
+  const z = M.zoneAt(hero.x / TS | 0, hero.y / TS | 0); if (z !== zoneI) { zoneI = z; St.S.world.zone = z; boss = makeBoss(z); hooks.zone(R.ZONES[z].name, `úroveň ${R.zoneLv(z, NG()).join('–')}`); music(St.S.set.music, z); }
   act = mobs.filter(m => m.z === z && !m.dead);
   for (const m of mobs) if (m.dead) { m.dead += dt; if (m.dead > m.resp && (m.z !== z || Math.hypot(m.hx - hero.x, m.hy - hero.y) > 110)) Object.assign(m, newMob(map.zones[m.z], m.k, m.id), { fade: .5 }); }
   // pohyb
@@ -176,7 +179,7 @@ function ai(m, dt) {
 const SHOT = { shroom: '#e8d05a', wisp: '#7ff0cf', cobra: '#a8e05a', snowman: '#ffffff', imp: '#ff7a2d', skeleton: '#efe9dc', vodnik: '#7cd6f5', pharaoh: '#ff8ac0', queen: '#c8f0ff', dragon: '#ff9a2d', lenora: '#e08af0' };
 const shot = (m, a, v, d = m.dmg) => shots.push({ x: m.x + Math.cos(a) * 8, y: m.y - 7, vx: Math.cos(a) * v, vy: Math.sin(a) * v, d, t: 2.2, col: SHOT[m.id] || '#fff6e0' });
 function bossAi(b, dt) {
-  b.hit = Math.max(0, b.hit - dt); b.ph += dt; if (b.dead) { b.dead += dt; return; } const d = dist(b, hero), a = Math.atan2(hero.y - b.y, hero.x - b.x), B = R.BOSSES[b.id], open = St.lifetime() >= R.ZONES[b.z].key;
+  b.hit = Math.max(0, b.hit - dt); b.ph += dt; if (b.dead) { b.dead += dt; return; } const d = dist(b, hero), a = Math.atan2(hero.y - b.y, hero.x - b.x), B = R.BOSSES[b.id], open = St.lifetime() >= KEY(b.z);
   if (b.st === 'sleep') { if (d < 74) { if (open) wake(b); else if (!b.told) { b.told = 1; hooks.bossLocked(b.z); } } return; }
   if (Math.hypot(hero.x - b.hx, hero.y - b.hy) > 190) { boss = makeBoss(b.z); hooks.hud(); return; }
   b.t -= dt; b.face = hero.x > b.x ? 1 : -1;
@@ -215,7 +218,7 @@ function points() {
   if (best?.id !== near?.id || best?.k !== near?.k) { near = best; hooks.action(best); }
 }
 export function openWorldChest(k, daily) {
-  const S = St.S, L = R.levelOf(S.xp).level, z = M.zoneAt(k % W, k / W | 0), lv = daily ? L : Math.min(L + 2, R.ZONES[z].lv[1]); if (daily) S.world.treasure = St.today(); else S.world.chests.push(k);
+  const S = St.S, L = R.levelOf(S.xp).level, z = M.zoneAt(k % W, k / W | 0), lv = daily ? L : Math.min(L + 2, R.zoneLv(z, NG())[1]); if (daily) S.world.treasure = St.today(); else S.world.chests.push(k);
   const out = { coins: Math.round((daily ? 45 : 60) * R.scale(lv)), item: R.makeItem(lv + 1, { luck: stats.luck + 1, rar: Math.max(1, R.rollRarity(Math.random, stats.luck + 1)) }) }; const [x, y] = C(k); burst(x, y - 6, ['#ffd23e', '#fff6e0'], 30, 90); sfx('chest'); const g2 = St.gain(out); St.save(1); near = null; hooks.action(null); hooks.hud(); return { ...out, ...g2 };
 }
 
@@ -228,7 +231,7 @@ function drawMob(m) {
   const sp = Sp.MOB[m.id], k = m.boss ? 1.5 : 1, w = sp.w * k, h = sp.h * k, bob = m.st === 'idle' || m.st === 'sleep' ? Math.sin(m.ph * 3) * .4 : Math.abs(Math.sin(m.ph * 9)) * 2, sq = m.st === 'wind' || m.st === 'aim' ? .85 : 1 + (m.boss ? Math.sin(m.ph * 2.4) * .02 : 0);
   if (m.dead) { if (!m.boss || m.dead > 1.2) return; g.globalAlpha = 1 - m.dead / 1.2; } shadow(m.x, m.y, w * .42);
   let c = m.hit > 0 ? sp.hit : m.gold ? m.face < 0 && sp.side ? sp.goldl : sp.gold : m.face < 0 && sp.side ? sp.l : sp.c; const lx = m.lunge ? Math.sign(hero.x - m.x) * 5 : 0, H2 = h * sq;
-  if (m.boss && m.st === 'sleep' && St.lifetime() < R.ZONES[m.z].key) c = sp.shadow; if (m.fade) g.globalAlpha = 1 - m.fade * 2;
+  if (m.boss && m.st === 'sleep' && St.lifetime() < KEY(m.z)) c = sp.shadow; if (m.fade) g.globalAlpha = 1 - m.fade * 2;
   if (m.hit > 0 && sp.side && m.face < 0) { g.save(); g.translate((m.x + lx - ox) * S2, 0); g.scale(-1, 1); g.drawImage(c, -w / 2 * S2, Math.round((m.y - H2 - bob - oy + 1) * S2), w * S2, H2 * S2); g.restore(); }
   else g.drawImage(c, Math.round((m.x - w / 2 + lx - ox) * S2), Math.round((m.y - H2 - bob - oy + 1) * S2), Math.round(w * S2), Math.round(H2 * S2)); g.globalAlpha = 1;
   if (!m.boss && !m.dead && (m.hp < m.max || dist(m, hero) < 60)) { const y = m.y - h - 5; rect('#2b1b2e', m.x - 9, y, 18, 4); rect('#5a2a3a', m.x - 8, y + 1, 16, 2); rect(m.gold ? '#ffd23e' : '#f05444', m.x - 8, y + 1, 16 * Math.max(0, m.hp / m.max), 2); label(`${m.lv}`, m.x - 14, y + 4, m.lv > stats.level + 3 ? '#ff8a7a' : '#fff6e0', 7); }
@@ -261,7 +264,7 @@ function render() {
   L.sort((a, b) => a[0] - b[0]); for (const e of L) e[1]();
   for (const s of shots) { rect('#2b1b2e', s.x - 3, s.y - 3, 6, 6); rect(s.col, s.x - 2, s.y - 2, 4, 4); rect('#ffffff', s.x - 1, s.y - 2, 1, 1); }
   for (const p of parts) rect(p.col, p.x, p.y, p.s, p.s);
-  air(); if (night) { g.fillStyle = `rgba(24,20,70,${night})`; g.fillRect(0, 0, cvs.width, cvs.height); const X = (hero.x - ox) * S2, Y = (hero.y - 8 - oy) * S2, q = g.createRadialGradient(X, Y, 0, X, Y, 70 * S2); q.addColorStop(0, `rgba(255,214,140,${night * .5})`); q.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = q; g.fillRect(0, 0, cvs.width, cvs.height); }
+  const night = Math.max(nightT, NG() ? .24 : 0); air(); if (night) { g.fillStyle = `rgba(24,20,70,${night})`; g.fillRect(0, 0, cvs.width, cvs.height); const X = (hero.x - ox) * S2, Y = (hero.y - 8 - oy) * S2, q = g.createRadialGradient(X, Y, 0, X, Y, 70 * S2); q.addColorStop(0, `rgba(255,214,140,${night * .5})`); q.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = q; g.fillRect(0, 0, cvs.width, cvs.height); }
   for (const t of texts) label(t.s, t.x, t.y - t.t * 22, t.col, t.big === 2 ? 14 : t.big ? 13 : 9, t.t > .6 ? (0.9 - t.t) / .3 : 1);
   if (boss && !boss.dead && boss.st !== 'sleep') { const w = vw * .7, x = ox + vw * .15, y = oy + (hudTop || 60); label(R.BOSSES[boss.id].name, ox + vw / 2, y - 3, '#fff6e0', 11); rect('#2b1b2e', x - 1, y, w + 2, 7); rect('#5a2a3a', x, y + 1, w, 5); rect('#e8455a', x, y + 1, w * Math.max(0, boss.hp / boss.max), 5); rect('#ff8a9a', x, y + 1, w * Math.max(0, boss.hp / boss.max), 1); }
   if (hero.dead) { g.fillStyle = `rgba(20,10,30,${Math.min(.75, 1.6 - hero.dead)})`; g.fillRect(0, 0, cvs.width, cvs.height); }

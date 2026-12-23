@@ -1118,6 +1118,18 @@ yyyyyy
 .yyy.y
 .y....`, { y: '#ffc83d', w: '#fff6c0' }, 1],
 };
+const MEDAL = [`
+rr...rr
+rrr.rrr
+.rrrrr.
+..rrr..
+.ymmmy.
+ymmwmmy
+ymwwwmy
+ymmwmmy
+.ymmmy.
+..yyy..`];
+[['#b5703a', '#e2a060', '#ffe0b8'], ['#8e98ac', '#cdd6e4', '#ffffff'], ['#d18e25', '#ffc83d', '#fff6c0'], ['#3f8fc8', '#8fe6ff', '#ffffff']].forEach(([y, m, w], i) => { I['medal' + i] = [MEDAL[0], { r: ['#a8443a', '#3b6fc0', '#c23a5a', '#8a4fc0'][i], y, m, w }]; });
 I.once = [`
 .kkkkkkk.
 kpppppppk

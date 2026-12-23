@@ -36,9 +36,11 @@ export const ENERGY_MAX = 400;
 export const DIFF = { 1: { name: 'Snadný', xp: 18, coins: 8, energy: 24 }, 2: { name: 'Střední', xp: 30, coins: 14, energy: 36 }, 3: { name: 'Těžký', xp: 50, coins: 24, energy: 56 } };
 export const streakBonus = s => Math.min(0.5, s * 0.02);
 export const FULL_REWARDS_PER_DAY = 12;
-export function habitReward({ diff, level, streak, onTime, photo, doneToday }) {
+/** back = první úkol po nepovedeném dni, focus = splněno v soustředěném režimu, village = počet staveb */
+export const BACK_BONUS = 0.5, FOCUS_BONUS = 0.2, VILLAGE_BONUS = 0.02;
+export function habitReward({ diff, level, streak, onTime, photo, doneToday, back, focus, village = 0 }) {
   const d = DIFF[diff] || DIFF[2];
-  const m = (1 + streakBonus(streak) + (onTime ? 0.25 : 0) + (photo ? 0.4 : 0)) * (doneToday >= FULL_REWARDS_PER_DAY ? 0.25 : 1);
+  const m = (1 + streakBonus(streak) + (onTime ? 0.25 : 0) + (photo ? 0.4 : 0) + (back ? BACK_BONUS : 0) + (focus ? FOCUS_BONUS : 0) + village * VILLAGE_BONUS) * (doneToday >= FULL_REWARDS_PER_DAY ? 0.25 : 1);
   return { xp: Math.round(d.xp * scale(level) * m), coins: Math.round(d.coins * scale(level) * m), energy: Math.round(d.energy * (doneToday >= FULL_REWARDS_PER_DAY ? 0.25 : 1)) + (photo ? 10 : 0), attr: (doneToday >= FULL_REWARDS_PER_DAY ? 0 : diff) + (photo ? 1 : 0) };
 }
 /** Den se počítá do série, když je splněno aspoň 60 % naplánovaných návyků. */
@@ -152,12 +154,16 @@ export const BOSSES = {
 export const DAILY = [
   ['Pondělní Mrzout', 'bear', 'Víkend měl být delší.'], ['Úterní Únava', 'queen', 'Kafe už nepomáhá, co?'], ['Středeční Stres', 'dragon', 'Nestíháš! Nestíháš!'], ['Čtvrteční Chaos', 'dwarf', 'Kam jsem to jen dal…'],
   ['Páteční Pokušení', 'pharaoh', 'Pro dnešek už stačilo.'], ['Sobotní Lenoch', 'boar', 'Gauč volá tvoje jméno.'], ['Nedělní Nuda', 'vodnik', 'Ještě jeden díl. A další.']];
+// Po poražení Lenory jde svět začít znovu v těžší podobě (Noční můra).
+export const NG_LV = 38;
+export const zoneLv = (z, ng = 0) => ZONES[z].lv.map(l => l + ng * NG_LV);
+export const zoneKey = (z, ng = 0) => ZONES[z].key + ng * 230;
 export const mobStats = lv => ({ hp: 20 + 13 * lv + 1.15 * lv * lv, dmg: 4 + 2.6 * lv + 0.1 * lv * lv });
 export const mobXp = lv => 0.38 * scale(lv);
 export const mobCoins = lv => 0.6 + 0.23 * lv;
 export const bossStats = lv => { const m = mobStats(lv); return { hp: m.hp * 13, dmg: m.dmg * 1.3 }; };
-export const zoneBossLevel = z => ZONES[z].lv[1] + 1;
-export const bossCoins = z => Math.round(120 * scale(zoneBossLevel(z)));
+export const zoneBossLevel = (z, ng = 0) => ZONES[z].lv[1] + 1 + ng * NG_LV;
+export const bossCoins = (z, ng = 0) => Math.round(120 * scale(zoneBossLevel(z, ng)));
 
 // ---------- Automatický souboj (podzemí, denní boss, přátelé) ----------
 export function fight(A, B, r = Math.random) {
@@ -217,7 +223,33 @@ export const ACH = [
   ['k100', 'Lovec', 'Poraz 100 příšer', S => S.stats.kills >= 100], ['k1000', 'Postrach kraje', 'Poraz 1000 příšer', S => S.stats.kills >= 1000], ['b1', 'Konec odkládání', 'Poraz Kance Zítráka', S => !!S.world.bosses[0]],
   ['b4', 'V půlce cesty', 'Poraz 4 bosse', S => S.world.bosses.filter(Boolean).length >= 4], ['b8', 'Konec prokrastinace', 'Poraz Lenoru', S => !!S.world.bosses[7]], ['t10', 'Pod zemí', '10. patro podzemí', S => S.tower > 10],
   ['t40', 'Hluboko pod zemí', '40. patro podzemí', S => S.tower > 40], ['leg', 'Legenda', 'Získej legendární předmět', S => !!S.stats.legend], ['duel', 'Přátelské klání', 'Vyhraj souboj s kamarádem', S => S.stats.duels >= 1],
+  ['back', 'Zpátky v sedle', 'Splň úkol hned po nepovedeném dni', S => !!S.stats.back], ['vow', 'Slovo hrdiny', 'Dodrž slib', S => !!S.stats.vows], ['med', 'Mistr řemesla', 'Získej u návyku zlatou medaili', S => S.habits.some(h => h.medal >= 2)],
+  ['focus', 'Hluboký ponor', 'Dokonči 10 soustředění', S => S.stats.focus >= 10], ['vil', 'Stavitel', 'Postav celou vesnici', S => Object.keys(S.village).length >= 8], ['ng', 'Noční můra', 'Začni svět znovu, těžší', S => S.world.ng >= 1],
 ];
+
+// ---------- První kroky: jeden úkol po druhém, ať nováčka hra nezahltí ----------
+export const GUIDE = [
+  ['Splň první návyk a rozdělej oheň', S => S.stats.done >= 1, 'dnes'], ['Otevři dřevěnou truhlu nad seznamem návyků', S => !!S.seen.chest, 'dnes'],
+  ['Vydej se do světa a poraz 3 příšery', S => S.stats.kills >= 3, 'svet'], ['Nasaď si zbraň z batohu', S => !!S.gear.weapon, 'hrdina'],
+  ['Vylepši něco u kováře', S => !!S.seen.smith, 'hrdina'], ['Vyhraj první patro podzemí', S => S.tower > 1, 'souboje'], ['Postav ve vesnici první stavbu', S => Object.keys(S.village).length > 0, 'vesnice'],
+  ['Splň všechny dnešní návyky a poraz denního bosse', S => !!S.seen.daily, 'souboje'], ['Poraz Kance Zítráka na konci Slunné louky', S => !!S.world.bosses[0] || !!S.world.ng, 'svet'],
+];
+
+// ---------- Vesnice: kam jdou coiny a proč se vracet ----------
+export const VILLAGE = [
+  { id: 'bench', name: 'Lavička u ohně', text: 'Ať je kde vydechnout.', cost: 60, key: 3 }, { id: 'flags', name: 'Slavnostní praporky', text: 'Každý splněný den je svátek.', cost: 150, key: 10 },
+  { id: 'lamps', name: 'Lucerny', text: 'Po setmění svítí na cestu.', cost: 280, key: 20 }, { id: 'well', name: 'Studna', text: 'Připomene ti pít vodu.', cost: 480, key: 35 },
+  { id: 'garden', name: 'Zahrádka', text: 'Roste pomalu a každý den. Jako ty.', cost: 750, key: 55 }, { id: 'mill', name: 'Větrný mlýn', text: 'Točí se, i když zrovna odpočíváš.', cost: 1300, key: 80 },
+  { id: 'tower', name: 'Hodinová věž', text: 'Ukazuje skutečný čas.', cost: 2400, key: 120 }, { id: 'statue', name: 'Socha hrdiny', text: 'Vypadá povědomě, že?', cost: 4500, key: 180 },
+];
+
+// ---------- Medaile za vytrvalost u jednoho návyku ----------
+export const MEDALS = [[7, 'Bronzová medaile'], [21, 'Stříbrná medaile'], [66, 'Zlatá medaile'], [150, 'Diamantová medaile']];
+export const medalOf = n => MEDALS.findLastIndex(m => n >= m[0]);
+
+// ---------- Slib: dobrovolná sázka na vlastní sérii ----------
+export const VOWS = { 7: { bet: 60, rar: 1 }, 14: { bet: 100, rar: 2 }, 30: { bet: 180, rar: 3 } };
+export const vowBet = (days, level) => Math.round(VOWS[days].bet * scale(level));
 
 // ---------- Kód hrdiny pro přátele ----------
 const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

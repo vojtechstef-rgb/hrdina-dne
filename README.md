@@ -15,7 +15,9 @@ Pixelové RPG do telefonu, které pohání skutečné každodenní návyky. Spln
 | `js/world.js`, `js/map.js` | otevřený svět a jeho generátor |
 | `js/sprites.js` | veškerá pixelová grafika |
 | `js/app.js` | obrazovky |
+| `js/village.js`, `js/scene.js` | rostoucí vesnice na úvodní obrazovce |
+| `js/focus.js` | soustředěný režim s časovačem |
 | `js/photo.js` | důkaz fotkou; místo pro budoucí AI kontrolu je `verify()` |
 | `tools/simulate.mjs` | simulace postupu na 60 dní: `node tools/simulate.mjs` |
 
-Každé nahrání do `main` hru samo nasadí. Písmo Jersey je pod licencí OFL.
+Testy: `node --test tests/*.test.mjs`. Každé nahrání do `main` hru samo nasadí. Písmo Jersey je pod licencí OFL.

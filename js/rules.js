@@ -17,8 +17,8 @@ export const dow = k => (parseDay(k).getDay() + 6) % 7; // 0 = pondělí
 export const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 
 // ---------- Úrovně ----------
-/** Do desáté úrovně jde růst rychle, pak se ustálí zhruba na jedné úrovni za dva dny. */
-export const xpNeed = l => l < 10 ? 60 + 27 * (l - 1) : 303 + 8 * (l - 10);
+/** Do desáté úrovně jde růst rychle, pak se ustálí zhruba na jedné úrovni za dva dny. Úkol dá stovky XP, příšera dvě. */
+export const xpNeed = l => l < 10 ? 600 + 270 * (l - 1) : 2950 + 55 * (l - 10);
 export const levelOf = xp => { let l = 1; while (xp >= xpNeed(l)) { xp -= xpNeed(l); l++; } return { level: l, have: Math.floor(xp), need: xpNeed(l) }; };
 export const xpTotal = level => { let s = 0; for (let l = 1; l < level; l++) s += xpNeed(l); return s; };
 /** Ceny i výdělky rostou stejným tempem, takže coin má pořád podobnou hodnotu. */
@@ -41,7 +41,7 @@ export const STAT = {
 export const statText = (k, v) => `${STAT[k].pct ? Math.round(v * 10) / 10 : Math.round(v)}`.replace('.', ',') + (STAT[k].pct ? ' %' : '');
 
 // ---------- Odměny za skutečný život ----------
-export const DIFF = { 1: { name: 'Lehký', xp: 12, coins: 6, potions: 1 }, 2: { name: 'Střední', xp: 20, coins: 10, potions: 1 }, 3: { name: 'Těžký', xp: 32, coins: 16, potions: 2 } };
+export const DIFF = { 1: { name: 'Lehký', xp: 120, coins: 9, potions: 1 }, 2: { name: 'Střední', xp: 200, coins: 15, potions: 1 }, 3: { name: 'Těžký', xp: 320, coins: 24, potions: 1 } };
 export const streakBonus = s => Math.min(0.3, s * 0.02);
 export const FULL_REWARDS_PER_DAY = 8;
 export const BONUS = { back: 0.5, onTime: 0.2, photo: 0.2, focus: 0.2 };
@@ -57,72 +57,80 @@ export const goodDay = (done, total) => total > 0 && done / total >= GOOD - 1e-9
 export const needForGood = total => Math.ceil(total * GOOD - 1e-9);
 
 // ---------- Výbava ----------
-// Každé místo má jednu jasnou hodnotu. w = jaký podíl z ní dává.
+// Každé místo má jednu jasnou hodnotu. w = jaký podíl z ní dává, size = jak drahá je na něm práce.
 export const SLOTS = {
   weapon: { name: 'Zbraň', stat: 'atk', w: .55, size: 1.3 }, shield: { name: 'Štít', stat: 'def', w: .35, size: 1.1 },
   gloves: { name: 'Rukavice', stat: 'atk', w: .2, size: .7 }, ring: { name: 'Prsten', stat: 'atk', w: .25, size: 1 }, amulet: { name: 'Amulet', stat: 'crit', w: 1, size: 1 },
   helm: { name: 'Helma', stat: 'hp', w: .45, size: .9 }, armor: { name: 'Zbroj', stat: 'def', w: .4, size: 1.3 },
-  belt: { name: 'Opasek', stat: 'hp', w: .55, size: .8 }, boots: { name: 'Boty', stat: 'def', w: .25, size: .8 }, talisman: { name: 'Talisman', stat: 'luck', w: 1, size: 1 },
+  belt: { name: 'Plášť', stat: 'hp', w: .55, size: .8 }, boots: { name: 'Boty', stat: 'def', w: .25, size: .8 }, talisman: { name: 'Talisman', stat: 'luck', w: 1, size: 1 },
 };
 export const SLOT_KEYS = Object.keys(SLOTS);
 const F = (m, f, n) => [m, f, n];
-// Materiál patří k mapě: na louce se sbírá dřevo, v lese měď… ilvl = síla základního kusu, lv = od které úrovně ho hrdina unese.
+// Materiál patří k mapě: na louce se sbírá dřevo, v lese měď… ilvl = síla obyčejného kusu, lv = od které úrovně ho hrdina unese.
 export const TIERS = [
   { adj: F('Starý', 'Stará', 'Staré'), mat: '', ilvl: 1, lv: 1 },
-  { adj: F('Dřevěný', 'Dřevěná', 'Dřevěné'), mat: 'Dřevo', ilvl: 6, lv: 1 }, { adj: F('Měděný', 'Měděná', 'Měděné'), mat: 'Měď', ilvl: 14, lv: 10 },
-  { adj: F('Železný', 'Železná', 'Železné'), mat: 'Železo', ilvl: 21, lv: 17 }, { adj: F('Krystalový', 'Krystalová', 'Krystalové'), mat: 'Krystal', ilvl: 28, lv: 24 },
-  { adj: F('Zlatý', 'Zlatá', 'Zlaté'), mat: 'Zlato', ilvl: 35, lv: 31 }, { adj: F('Diamantový', 'Diamantová', 'Diamantové'), mat: 'Diamant', ilvl: 42, lv: 38 },
-  { adj: F('Obsidiánový', 'Obsidiánová', 'Obsidiánové'), mat: 'Obsidián', ilvl: 49, lv: 45 }, { adj: F('Hvězdný', 'Hvězdná', 'Hvězdné'), mat: 'Hvězdný prach', ilvl: 56, lv: 52 },
+  { adj: F('Dřevěný', 'Dřevěná', 'Dřevěné'), mat: 'Dřevo', ilvl: 6, lv: 1 }, { adj: F('Měděný', 'Měděná', 'Měděné'), mat: 'Měď', ilvl: 11, lv: 10 },
+  { adj: F('Železný', 'Železná', 'Železné'), mat: 'Železo', ilvl: 16, lv: 17 }, { adj: F('Krystalový', 'Krystalová', 'Krystalové'), mat: 'Krystal', ilvl: 21, lv: 24 },
+  { adj: F('Zlatý', 'Zlatá', 'Zlaté'), mat: 'Zlato', ilvl: 26, lv: 31 }, { adj: F('Diamantový', 'Diamantová', 'Diamantové'), mat: 'Diamant', ilvl: 31, lv: 38 },
+  { adj: F('Obsidiánový', 'Obsidiánová', 'Obsidiánové'), mat: 'Obsidián', ilvl: 36, lv: 45 }, { adj: F('Hvězdný', 'Hvězdná', 'Hvězdné'), mat: 'Hvězdný prach', ilvl: 41, lv: 52 },
 ];
+/** Kvalita kusu. q = o kolik je silnější než obyčejný: epický kus se vyrovná obyčejnému z další mapy, legendární i vzácnému. */
 export const RAR = [
-  { name: 'Obyčejný', color: '#b3aca0', ink: '#3b2836', m: 1 }, { name: 'Povedený', color: '#4db84a', ink: '#2f8a34', m: 1.12 }, { name: 'Vzácný', color: '#3b8fe8', ink: '#2a6fc0', m: 1.26 },
-  { name: 'Epický', color: '#a259d9', ink: '#8a3fc4', m: 1.42 }, { name: 'Legendární', color: '#f08a24', ink: '#b8610f', m: 1.6 }];
-/** Vzácnější kusy padají až na dalších mapách. Legenda je otázka týdnů, ne prvního dne. */
-export const maxRarity = tier => tier <= 1 ? 2 : tier === 2 ? 3 : 4;
+  { name: 'Mizerný', color: '#94887c', ink: '#75695e', q: -2 }, { name: 'Obyčejný', color: '#d9d2c4', ink: '#3b2836', q: 0 }, { name: 'Povedený', color: '#4db84a', ink: '#2f8a34', q: 1.5 },
+  { name: 'Vzácný', color: '#3b8fe8', ink: '#2a6fc0', q: 3 }, { name: 'Epický', color: '#a259d9', ink: '#8a3fc4', q: 5.5 }, { name: 'Legendární', color: '#f08a24', ink: '#b8610f', q: 8 }];
+export const EPIC = 4, LEGENDARY = 5;
 export const AFFIX = { atk: 'útok', hp: 'životy', def: 'obrana', coin: 'coiny', crit: 'kritický zásah', luck: 'štěstí' };
 const AFFIX_BASE = { atk: 4, hp: 5, def: 6, coin: 10, crit: 2, luck: 6 };
 const NOUN = {
   weapon: [['meč', 0, 'sword'], ['sekera', 1, 'axe'], ['kladivo', 2, 'hammer'], ['dýka', 1, 'dagger'], ['hůl', 1, 'staff']],
   shield: [['štít', 0, 'buckler']], helm: [['helma', 1, 'helm'], ['přilba', 1, 'helm']], armor: [['zbroj', 1, 'armor'], ['kyrys', 0, 'armor']],
-  gloves: [['rukavice', 2, 'gloves']], belt: [['opasek', 0, 'belt']], boots: [['boty', 2, 'boots']],
+  gloves: [['rukavice', 2, 'gloves']], belt: [['plášť', 0, 'belt']], boots: [['boty', 2, 'boots']],
   amulet: [['amulet', 0, 'amulet'], ['medailon', 0, 'amulet']], ring: [['prsten', 0, 'ring']], talisman: [['talisman', 0, 'talisman'], ['čtyřlístek', 0, 'talisman']] };
+/** Pláště se jmenují podle toho, jak vypadají. */
+export const CAPES = ['Stará deka', 'Listový plášť', 'Kožený plášť', 'Rytířský plášť', 'Kouzelný plášť', 'Královský plášť', 'Ledový plášť', 'Stínový plášť', 'Hvězdný plášť'];
 const LEGEND = {
   weapon: ['Budíkobijec', 'Zítrákova zhouba', 'Poslední výmluva'], shield: ['Hradba klidu'], helm: ['Koruna jitra'], armor: ['Kabát vytrvalosti'], gloves: ['Ruce, co dělají'],
-  belt: ['Pás pevné vůle'], boots: ['Boty prvního kroku'], amulet: ['Oko úsvitu'], ring: ['Prsten slibu'], talisman: ['Štěstí připravených'] };
-export function rollRarity(tier, r = Math.random, luck = 0) {
-  const x = r() / (1 + luck), k = x < .003 ? 4 : x < .02 ? 3 : x < .09 ? 2 : x < .34 ? 1 : 0;
-  return Math.min(k, maxRarity(tier));
-}
-export function makeItem(tier, { r = Math.random, luck = 0, slot, rar, plus = 0 } = {}) {
-  slot ||= pick(SLOT_KEYS, r); rar ??= rollRarity(tier, r, luck);
-  const [noun, g, icon] = pick(NOUN[slot], r), it = { id: uid(), slot, icon, tier, rar, plus, name: rar === 4 ? pick(LEGEND[slot], r) : `${TIERS[tier].adj[g]} ${noun}` };
-  if (rar >= 2) {
-    const own = SLOTS[slot].stat, pool = Object.keys(AFFIX).filter(k => k !== own); it.af = {};
-    for (let i = 0; i < rar - 1; i++) { const k = pool.splice(Math.floor(r() * pool.length), 1)[0]; it.af[k] = Math.round(AFFIX_BASE[k] * (1 + (rar - 2) * .35)); }
-  }
+  belt: ['Plášť pevné vůle'], boots: ['Boty prvního kroku'], amulet: ['Oko úsvitu'], ring: ['Prsten slibu'], talisman: ['Štěstí připravených'] };
+const called = (slot, tier, [noun, g]) => slot === 'belt' ? CAPES[tier] : `${TIERS[tier].adj[g]} ${noun}`;
+/** Kvalita kusu od příšery: skoro samé braky. */
+export const rollRarity = (r = Math.random, luck = 0) => { const x = r() / (1 + luck); return x < .01 ? 3 : x < .1 ? 2 : x < .45 ? 1 : 0; };
+export function makeItem(tier, { r = Math.random, luck = 0, slot, rar } = {}) {
+  slot ||= pick(SLOT_KEYS, r); rar ??= rollRarity(r, luck); const n = pick(NOUN[slot], r), it = { id: uid(), slot, icon: n[2], tier, rar, name: rar === LEGENDARY ? pick(LEGEND[slot], r) : called(slot, tier, n) };
+  if (rar > 2) { const own = SLOTS[slot].stat, pool = Object.keys(AFFIX).filter(k => k !== own); it.af = {}; for (let i = 0; i < rar - 2; i++) { const k = pool.splice(Math.floor(r() * pool.length), 1)[0]; it.af[k] = Math.round(AFFIX_BASE[k] * (1 + (rar - 3) * .35)); } }
   return it;
+}
+/** Stejný kus překovaný na jiný materiál: druh, přídavky i kvalita zůstávají, z mizerného se stane obyčejný. Kusy s vlastním jménem si ho nechají. */
+export function reforged(it, tier) {
+  const n = NOUN[it.slot].find(q => it.name.endsWith(' ' + q[0])) || (it.tier ? null : NOUN[it.slot][0]), own = it.rar === LEGENDARY || (!n && it.slot !== 'belt');
+  return { ...it, tier, rar: Math.max(1, it.rar), icon: it.tier ? it.icon : NOUN[it.slot][0][2], name: own ? it.name : called(it.slot, tier, n || NOUN[it.slot][0]) };
 }
 /** S čím hrdina vyráží na cestu. */
 export const starterGear = () => ({
-  weapon: { id: uid(), slot: 'weapon', icon: 'stick', tier: 0, rar: 0, plus: 0, name: 'Klacek' }, armor: { id: uid(), slot: 'armor', icon: 'armor', tier: 0, rar: 0, plus: 0, name: 'Stará košile' },
-  boots: { id: uid(), slot: 'boots', icon: 'boots', tier: 0, rar: 0, plus: 0, name: 'Ošoupané boty' }, shield: null, gloves: null, ring: null, amulet: null, helm: null, belt: null, talisman: null });
-export const MAX_PLUS = 10;
-const PLUS = .9;
-export const itemLevel = it => TIERS[it.tier].ilvl + (it.plus || 0) * PLUS;
-const CURVE = { atk: i => 4 + 2.6 * i + .1 * i * i, hp: i => 12 + 8 * i + .34 * i * i, def: i => 3 + 1.8 * i + .07 * i * i, crit: i => 2 + .16 * i, luck: i => 4 + .4 * i };
-/** Hlavní hodnota předmětu. Procenta mají jedno desetinné místo. */
-export function itemValue(it) {
-  if (!it) return 0; const s = SLOTS[it.slot], v = CURVE[s.stat](itemLevel(it)) * s.w * RAR[it.rar].m;
-  return STAT[s.stat].pct ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v));
+  weapon: { id: uid(), slot: 'weapon', icon: 'stick', tier: 0, rar: 0, name: 'Klacek' }, armor: { id: uid(), slot: 'armor', icon: 'armor', tier: 0, rar: 0, name: 'Stará košile' },
+  boots: { id: uid(), slot: 'boots', icon: 'boots', tier: 0, rar: 0, name: 'Ošoupané boty' }, shield: null, gloves: null, ring: null, amulet: null, helm: null, belt: null, talisman: null });
+export const itemLevel = it => TIERS[it.tier].ilvl + RAR[it.rar].q;
+const CURVE = { atk: i => 8 + 5.2 * i + .2 * i * i, hp: i => 12 + 8 * i + .34 * i * i, def: i => 6 + 3.6 * i + .14 * i * i, crit: i => 2.2 + .16 * i, luck: i => 4.8 + .4 * i };
+// Vylepšení patří k místu, ne ke kusu: co kovář jednou vylepší, platí i pro každý další kus. Každý stupeň musí být na číslech vidět.
+const PLUS = .5, PLUS_MIN = { atk: 1, hp: 1, def: 1, crit: .3, luck: .6 };
+/** Hlavní hodnota předmětu na místě vylepšeném na +n. Procenta mají jedno desetinné místo. */
+export function itemValue(it, n = 0) {
+  if (!it) return 0; const { stat, w } = SLOTS[it.slot], f = STAT[stat].pct ? 10 : 1, i = itemLevel(it), v = l => Math.max(1, Math.round(CURVE[stat](l) * w * f));
+  return Math.max(v(i + n * PLUS), Math.round(v(i) + n * PLUS_MIN[stat] * f)) / f;
 }
-export const itemScore = it => it ? itemValue(it) * (1 + .06 * Object.keys(it.af || {}).length) : 0;
-/** Cena výroby nového základního kusu a dalšího stupně vylepšení. */
-export const craftCost = (slot, tier) => ({ coins: Math.round(56 * SLOTS[slot].size * coinScale(TIERS[tier].ilvl)), mat: Math.round(16 * SLOTS[slot].size) });
+/** Podle čeho se kusy porovnávají mezi sebou (vylepšení je pro všechny na stejném místě stejné). */
+export const itemScore = it => it ? itemLevel(it) + .7 * Object.keys(it.af || {}).length : -9;
 /** Unese hrdina tenhle kus? */
 export const canWear = (it, level) => level >= TIERS[it.tier].lv;
-export const upgradeCost = it => ({ coins: Math.round((8 + 7 * (it.plus || 0)) * coinScale(TIERS[it.tier].ilvl) * (1 + it.rar * .15)), mat: 2 + (it.plus || 0) });
-export const offerPrice = it => Math.round(80 * SLOTS[it.slot].size * coinScale(TIERS[it.tier].ilvl) * [1, 1.35, 2.1, 4.5, 9][it.rar]);
-export const sellPrice = it => Math.max(1, Math.round((3 + 5 * it.tier ** .5) * coinScale(TIERS[it.tier].ilvl) * (1 + it.rar) * (1 + .3 * (it.plus || 0))));
+/** Vylepšit jde nejvýš na tolik, jakou má hrdina úroveň. */
+export const upCost = (slot, n) => Math.round((10 + 3.8 * n) * SLOTS[slot].size);
+const scaleOf = tier => coinScale(TIERS[tier].lv);
+/** Vyrobit kus na prázdné místo, nebo překovat ten svůj na lepší materiál. */
+export const forgeCost = (slot, tier) => ({ coins: Math.round(40 * SLOTS[slot].size * scaleOf(tier)), mat: Math.round(15 * SLOTS[slot].size) });
+export const offerPrice = it => Math.round(45 * SLOTS[it.slot].size * scaleOf(it.tier) * [.6, 1, 1.9, 4.6, 15, 42][it.rar]);
+export const sellPrice = it => Math.max(1, Math.round(4 * scaleOf(it.tier) * [.5, 1, 2, 5, 14, 40][it.rar]));
+/** Výměna: vzácný a lepší kus za stejně dobrý na jiné místo. Spojení: tři stejně dobré za jeden lepší. */
+export const swapPrice = it => Math.round(scaleOf(it.tier) * [0, 0, 0, 60, 160, 420][it.rar]);
+export const mergePrice = (rar, tier) => Math.round(scaleOf(tier) * [0, 0, 30, 90, 300][rar]);
 
 // ---------- Mazlíčci ----------
 export const PET_STAGES = [{ days: 0, name: 'Vejce' }, { days: 3, name: 'Jiskřička' }, { days: 10, name: 'Jiskra' }, { days: 30, name: 'Plamenka' }, { days: 66, name: 'Fénix' }];
@@ -140,36 +148,37 @@ export const petBonus = (id, good) => id === 'egg' ? FIRE[petStage(good)] : PETS
 export const petDmg = .16;
 
 // ---------- Hrdina ----------
-const reduction = (def, lv) => def / (def + 2.2 * (lv + CURVE.def(gearAt(lv))));
+const reduction = (def, lv) => def / (def + 2.2 * (2 * lv + CURVE.def(gearAt(lv))));
 export const attrOf = (S, k, level = levelOf(S.xp).level) => level + training(S.attr[k] || 0).plus;
 export function heroStats(S, day = dayKey()) {
   const level = levelOf(S.xp).level, attr = Object.fromEntries(Object.keys(ATTR).map(k => [k, attrOf(S, k, level)])), t = { atk: 0, hp: 0, def: 0, crit: 0, luck: 0 }, pc = { atk: 0, hp: 0, def: 0, crit: 0, luck: 0, coin: 0 };
-  for (const it of Object.values(S.gear)) if (it) { t[SLOTS[it.slot].stat] += itemValue(it); for (const [k, v] of Object.entries(it.af || {})) pc[k] += v; }
+  for (const it of Object.values(S.gear)) if (it) { t[SLOTS[it.slot].stat] += itemValue(it, S.up?.[it.slot]); for (const [k, v] of Object.entries(it.af || {})) pc[k] += v; }
   for (const [k, v] of Object.entries(petBonus(S.pet, S.stats?.good || 0))) pc[k] += v;
   for (const k of ['atk', 'hp', 'luck']) if (S.elix?.[k] === day) pc[k] += ELIXIR[k].add;
-  const def = Math.round((attr.kaz + t.def) * (1 + pc.def / 100)), luck = attr.srd * .5 + t.luck + pc.luck;
+  const def = Math.round((2 * attr.kaz + t.def) * (1 + pc.def / 100)), luck = attr.srd * .5 + t.luck + pc.luck;
   return {
-    level, attr, atk: Math.round((8 + 2.2 * attr.sil + t.atk) * (1 + pc.atk / 100)), hp: Math.round((60 + 10 * attr.vit + t.hp) * (1 + pc.hp / 100)), def, red: reduction(def, level),
+    level, attr, atk: Math.round((16 + 4.4 * attr.sil + t.atk) * (1 + pc.atk / 100)), hp: Math.round((60 + 10 * attr.vit + t.hp) * (1 + pc.hp / 100)), def, red: reduction(def, level),
     crit: clamp(4 + attr.mys * .25 + t.crit + pc.crit, 0, 60) / 100, critDmg: 1.75, luck: luck / 100, coin: 1 + luck / 200 + pc.coin / 100,
   };
 }
 /** Kolik z jednotlivých hodnot dává samotná vlastnost (pro obrazovku hrdiny). */
-export const attrGives = (k, v) => ({ sil: Math.round(2.2 * v), vit: 10 * v, kaz: v, mys: v * .25, srd: v * .5 })[k];
+export const attrGives = (k, v) => ({ sil: Math.round(4.4 * v), vit: 10 * v, kaz: 2 * v, mys: v * .25, srd: v * .5 })[k];
 export const power = s => Math.round(Math.sqrt(s.atk * (1 + s.crit * (s.critDmg - 1)) * s.hp / (1 - s.red)));
 
 // ---------- Lektvary a kouzla ----------
 export const POTION_MAX = 10, POTION_HEAL = .35, POTIONS_PER_DAY = 3;
 export const ELIXIR = { atk: { name: 'Elixír síly', text: '+15 % útok do konce dne', add: 15, icon: 'elix0' }, hp: { name: 'Elixír výdrže', text: '+15 % životy do konce dne', add: 15, icon: 'elix1' }, luck: { name: 'Elixír štěstí', text: '+30 % štěstí do konce dne', add: 30, icon: 'elix2' } };
-export const potionPrice = level => Math.round(11 * coinScale(level));
-export const elixirPrice = level => Math.round(34 * coinScale(level));
-export const shieldPrice = level => Math.round(150 * coinScale(level));
+/** Lektvar je hlavně odměna za úkol. V obchodě je drahý a každý další ten den stojí dvakrát tolik. */
+export const potionPrice = (level, bought = 0) => Math.round(45 * coinScale(level)) * 2 ** bought;
+export const elixirPrice = level => Math.round(55 * coinScale(level));
+export const shieldPrice = level => Math.round(200 * coinScale(level));
 export const SHIELDS_MAX = 2;
 
 // ---------- Mapy, tábory a příšery ----------
 // Každá mapa má šest táborů. Náčelník hlídá palisádu k dalšímu a při první porážce dá výbavu na dané místo.
 export const CAMPS = 6;
 export const ZONES = [
-  { name: 'Slunná louka', lv: [1, 3, 5, 6, 8, 10], gear: [.4, 2.6, 4.6, 6.2, 7.8, 9.2], boss: 'boar', bossLv: 11, bossGear: 10.4, loot: ['gloves', 'weapon', 'boots', 'helm', 'armor', 'ring'],
+  { name: 'Slunná louka', lv: [1, 3, 5, 6, 8, 10], boss: 'boar', bossLv: 11, loot: ['gloves', 'weapon', 'boots', 'helm', 'armor', 'ring'],
     mobs: ['hare', 'goose', 'hedgehog', 'wasp', 'fox', 'scarecrow'], chiefs: ['Zajíc Skokan', 'Husa Kejhalka', 'Ježek Bodlák', 'Sršní královna', 'Lišák Filuta', 'Strašák Vrzal'] },
   { name: 'Šeptavý les', lv: [12, 13, 14, 15, 16, 17], boss: 'bear', bossLv: 18, loot: ['weapon', 'shield', 'belt', 'boots', 'armor', 'amulet'],
     mobs: ['shroom', 'beetle', 'spider', 'badger', 'wolf', 'treant'], chiefs: ['Muchomůr Děda', 'Roháč Klepeto', 'Pavoučice Tkadlena', 'Jezevec Rváč', 'Vlk Samotář', 'Pařez Praotec'] },
@@ -186,25 +195,21 @@ export const ZONES = [
   { name: 'Hrad Prokrastinace', lv: [54, 55, 56, 57, 58, 59], boss: 'lenora', bossLv: 60, loot: ['belt', 'weapon', 'boots', 'ring', 'armor', 'amulet'],
     mobs: ['skeleton', 'ghost', 'gargoyle', 'lady', 'warlock', 'knight'], chiefs: ['Kostlivec Chřestil', 'Duch Věčnodneska', 'Chrlič Kamenáč', 'Paní Odložilová', 'Mág Pozdějc', 'Rytíř Nezbeda'] },
 ];
-ZONES.forEach((z, i) => { z.tier = i + 1; const t = TIERS[i + 1].ilvl; z.gear ||= [-1, 0, 1, 2, 3, 3.8].map(d => t + d); z.bossGear ||= t + 4.6; });
+ZONES.forEach((z, i) => { z.tier = i + 1; });
 export const TOWN = { name: 'Městečko' };
-/** Jakou výbavu hra čeká na dané úrovni (spojitě přes všechny mapy). */
-const GEAR_AT = ZONES.flatMap(z => [...z.lv.map((l, i) => [l, z.gear[i]]), [z.bossLv, z.bossGear]]);
-export function gearAt(l) {
-  if (l <= GEAR_AT[0][0]) return GEAR_AT[0][1]; const i = GEAR_AT.findIndex(p => p[0] >= l); if (i < 0) { const [a, g] = GEAR_AT.at(-1); return g + (l - a) * .95; }
-  const [a, g] = GEAR_AT[i - 1], [b, h] = GEAR_AT[i]; return b === a ? h : g + (h - g) * (l - a) / (b - a);
-}
+/** Jakou výbavu hra čeká na dané úrovni: materiál i s vylepšením a obvyklou kvalitou (vychází ze simulace postupu). */
+export const gearAt = l => l < 11 ? 1.45 * l - .9 : 15 + 1.25 * (l - 11);
 /** Průměrný hrdina dané úrovně s danou výbavou. Podle něj jsou nastavené všechny příšery. */
-const ref = (l, g) => ({ atk: (8 + 2.2 * l + CURVE.atk(g)) * 1.05, hp: 60 + 10 * l + CURVE.hp(g) });
-export const mobStats = (lv, g = gearAt(lv)) => { const q = ref(lv, g); return { hp: q.atk * 4.7, dmg: q.hp * .084 }; };
+const ref = (l, g) => ({ atk: (16 + 4.4 * l + CURVE.atk(g)) * 1.05, hp: 60 + 10 * l + CURVE.hp(g) });
+export const mobStats = (lv, g = gearAt(lv)) => { const q = ref(lv, g); return { hp: q.atk * 5.4, dmg: q.hp * .09 }; };
 /** Rozdíl úrovní: na silnější příšery míň platí tvoje rány a jejich víc bolí. */
-export const edge = (hero, mob) => ({ deal: clamp(1 - .07 * (mob - hero), .3, 1.2), take: clamp(1 + .1 * (mob - hero), .5, 2.6) });
-/** Náčelníci a bossové: touch = obyčejná rána zblízka, spec = ohlášený útok, kterému se dá uhnout. Kdo uhýbá, ušetří asi polovinu životů. */
-export const CHIEF = { hp: 6.4, dmg: 1.35, touch: .5, spec: 1.45, xp: 8, first: 20 }, BOSS = { hp: 18, dmg: 1.4, touch: .6, spec: 1.35, xp: 80 };
-/** Slabé příšery skoro nic nedají: vyplatí se jen ty, které hrdinovi stačí. */
+export const edge = (hero, mob) => ({ deal: clamp(1 - .1 * (mob - hero), .2, 1.3), take: clamp(1 + .15 * (mob - hero), .4, 3.2) });
+/** Náčelníci a bossové: touch = obyčejná rána zblízka, spec = ohlášený útok, kterému se dá uhnout. mad = po kolika vteřinách se rozzuří, takže se nedají umlátit donekonečna. */
+export const CHIEF = { hp: 6.4, dmg: 1.35, touch: .5, spec: 1.45, mad: 40, xp: 15, first: 100, coins: 5, prize: 20 }, BOSS = { hp: 18, dmg: 1.4, touch: .6, spec: 1.35, mad: 90, xp: 40, first: 400, coins: 12, prize: 80 };
+/** Mapa je minihra: z příšer je hlavně surovina, XP a coiny dávají úkoly. Slabé příšery nedají skoro nic. */
 const worth = (lv, hero, a) => a[hero - lv <= 2 ? 0 : hero - lv <= 4 ? 1 : 2];
-export const mobXp = (lv, hero) => worth(lv, hero, [1, .4, 0]);
-export const mobCoins = (lv, hero) => 1.3 * coinScale(lv) * worth(lv, hero, [1, .5, .1]);
+export const mobXp = (lv, hero) => worth(lv, hero, [2, 1, 0]);
+export const mobCoins = (lv, hero) => .35 * coinScale(lv) * worth(lv, hero, [1, .5, 0]);
 export const matChance = (lv, hero, luck = 0) => worth(lv, hero, [.55, .3, .05]) * (1 + luck);
 /** Barva čísla úrovně nad příšerou: šedá = nestojí za to, červená = zatím utíkej. */
 export const danger = (lv, hero) => { const d = lv - hero; return d >= 4 ? 3 : d >= 2 ? 2 : d >= -4 ? 1 : 0; };
@@ -269,28 +274,41 @@ export function odds(A, B, n = 120) { const r = rngFrom(11); let w = 0; for (let
 export function foe(lv, k = 1) { const q = ref(lv, gearAt(lv)); return { lv, hp: Math.round(q.atk * 8.2 * k), atk: Math.round(q.hp / 8.2 / .69 * k), crit: .07, critDmg: 1.6, red: 0 }; }
 export function towerEnemy(f) {
   const boss = f % 10 === 0, lv = f, z = Math.max(0, ZONES.findIndex(q => lv <= q.bossLv)), zi = lv > 60 ? (f * 3) % 8 : z, Z = ZONES[zi], id = boss ? Z.boss : Z.mobs[(f * 5) % 6];
-  return { ...foe(lv, boss ? 1.12 : Math.min(1, .72 + .05 * f)), id, boss, zone: zi, name: boss ? `Stín: ${BOSSES[id].name}` : mobName(id) };
+  return { ...foe(lv, boss ? 1.12 : Math.min(1, .57 + .07 * f)), id, boss, zone: zi, name: boss ? `Stín: ${BOSSES[id].name}` : mobName(id) };
 }
 export const tierAt = lv => clamp(ZONES.findIndex(q => lv <= q.bossLv) + 1 || 8, 1, 8);
-export function towerReward(f) { const lv = f, boss = f % 10 === 0; return { coins: Math.round((boss ? 90 : 30) * coinScale(lv)), xp: boss ? 40 : 15, mat: boss ? 12 : 5, tier: tierAt(lv), item: f % 5 === 0 }; }
+export function towerReward(f) { const lv = f, boss = f % 10 === 0; return { coins: Math.round((boss ? 40 : 8) * coinScale(lv)), xp: boss ? 200 : 50, mat: boss ? 12 : 4, tier: tierAt(lv), item: f % 5 === 0 }; }
 const DAILY = [
   ['Pondělní Mrzout', 'bear'], ['Úterní Únava', 'queen'], ['Středeční Stres', 'dragon'], ['Čtvrteční Chaos', 'dwarf'], ['Páteční Pokušení', 'pharaoh'], ['Sobotní Lenoch', 'boar'], ['Nedělní Nuda', 'vodnik']];
 /** Denní boss se měří s hrdinou, jaký zrovna je: s plnými životy vyhraje zhruba tři souboje ze čtyř. */
 export const dailyBoss = (day, h) => { const [name, id] = DAILY[dow(day)]; return { lv: h.level, hp: Math.round(h.atk * (1 + h.crit * (h.critDmg - 1)) * 7), atk: Math.round(h.hp / (1 - h.red) / 8.4), crit: .1, critDmg: 1.75, red: 0, id, name, boss: true }; };
 /** Výhra nad denním bossem navíc doplní všechny životy. */
-export const dailyReward = level => ({ coins: Math.round(30 * coinScale(level)), xp: 15, mat: 5, heal: 1 });
+export const dailyReward = level => ({ coins: Math.round(30 * coinScale(level)), xp: 150, mat: 5, heal: 1 });
 
 // ---------- Denní truhla: jediné místo s odměnou za celý den ----------
-// Každý sedmý den série je zlatá, každý třicátý legendární.
-export const CHEST = [{ name: 'Denní truhla', icon: 'chest0' }, { name: 'Zlatá truhla', icon: 'chest2' }, { name: 'Legendární truhla', icon: 'chest3' }];
+// Každý sedmý den série je zlatá, každý třicátý legendární. Kus výbavy je v ní vždycky, většinou ale brak.
+export const CHEST = [{ name: 'Denní truhla', icon: 'chest0', coins: 40, xp: 400, mat: 5, potions: 1 }, { name: 'Zlatá truhla', icon: 'chest2', coins: 120, xp: 700, mat: 14, potions: 3 }, { name: 'Legendární truhla', icon: 'chest3', coins: 260, xp: 1200, mat: 24, potions: 5 }];
 export const chestKind = streak => streak > 0 && streak % 30 === 0 ? 2 : streak > 0 && streak % 7 === 0 ? 1 : 0;
 export const daysToGold = streak => 7 - streak % 7;
-export function chestLoot({ level, tier, kind = 0, luck = 0, r = Math.random }) {
-  const s = coinScale(level), item = kind === 2 ? makeItem(tier, { r, rar: 4 }) : kind === 1 ? makeItem(tier, { r, rar: Math.max(1, rollRarity(tier, r, luck + 5)) }) : r() < .3 ? makeItem(tier, { r, luck }) : null;
-  return { coins: Math.round([30, 90, 200][kind] * s), xp: [40, 70, 120][kind], mat: [5, 14, 24][kind], tier, potions: [1, 3, 5][kind], item };
+/** Šance na epický kus roste s každou truhlou, ve které nebyl (dry), takže nikdo nečeká donekonečna. */
+export const epicChance = (kind, dry = 0, luck = 0) => kind === 2 ? 1 : Math.min(1, ((kind ? .3 : .025) + Math.max(0, dry - 2) * .018) * (1 + luck * .5));
+export function chestRarity(kind, { dry = 0, luck = 0, r = Math.random } = {}) {
+  if (kind === 2) return LEGENDARY; const x = r(), e = epicChance(kind, dry, luck); if (x < e * .08) return LEGENDARY; if (x < e) return EPIC; if (kind) return 3;
+  const y = r() / (1 + luck * .5); return y < .12 ? 3 : y < .34 ? 2 : y < .7 ? 1 : 0;
+}
+/** Pravděpodobnost jednotlivých kvalit, tak jak ji ukazuje zavřená truhla. */
+export function chestOdds(kind, { dry = 0, luck = 0 } = {}) {
+  if (kind === 2) return [0, 0, 0, 0, 0, 1]; const e = epicChance(kind, dry, luck), leg = e * .08, rest = 1 - e; if (kind) return [0, 0, 0, rest, e - leg, leg];
+  const c = [.12, .34, .7].map(v => Math.min(1, v * (1 + luck * .5))); return [rest * (1 - c[2]), rest * (c[2] - c[1]), rest * (c[1] - c[0]), rest * c[0], e - leg, leg];
+}
+/** Kam kus z truhly padne: spíš na místo, kde hrdinovi něco chybí. */
+export function luckySlot(gear, rar, r = Math.random) { const w = SLOT_KEYS.map(k => !gear[k] ? 4 : gear[k].rar < Math.min(rar, 3) ? 3 : gear[k].rar >= rar && rar >= EPIC ? .4 : 1); let x = r() * w.reduce((a, b) => a + b); return SLOT_KEYS[w.findIndex(v => (x -= v) < 0)] || SLOT_KEYS[0]; }
+export function chestLoot({ level, tier, kind = 0, luck = 0, dry = 0, gear = {}, r = Math.random }) {
+  const s = coinScale(level), C = CHEST[kind], rar = chestRarity(kind, { dry, luck, r }); return { coins: Math.round(C.coins * s), xp: C.xp, mat: C.mat, tier, potions: C.potions, item: makeItem(tier, { r, rar, slot: luckySlot(gear, rar, r) }) };
 }
 
 // ---------- Úspěchy ----------
+const topUp = S => Math.max(0, ...Object.values(S.up || {})), epics = S => SLOT_KEYS.filter(k => S.gear[k]?.rar >= EPIC).length;
 const conquered = S => S.world.prog.reduce((a, p) => a + Math.min(p, CAMPS), 0);
 export const ACH = [
   ['first', 'První krok', 'Splň první úkol', S => S.stats.done >= 1], ['h25', 'Rozjezd', 'Splň 25 úkolů', S => S.stats.done >= 25], ['h100', 'Stovka', 'Splň 100 úkolů', S => S.stats.done >= 100], ['h500', 'Stroj', 'Splň 500 úkolů', S => S.stats.done >= 500],
@@ -300,12 +318,13 @@ export const ACH = [
   ['b1', 'Konec odkládání', 'Poraz Kance Zítráka', S => bossesDown(S) >= 1], ['b4', 'V půlce cesty', 'Poraz 4 bosse', S => bossesDown(S) >= 4], ['b8', 'Konec prokrastinace', 'Poraz Lenoru', S => bossesDown(S) >= 8],
   ['k100', 'Lovec', 'Poraz 100 příšer', S => S.stats.kills >= 100], ['k1000', 'Postrach kraje', 'Poraz 1000 příšer', S => S.stats.kills >= 1000], ['bst', 'Znalec', 'Potkej 24 druhů příšer', S => Object.keys(S.stats.mobs).length >= 24],
   ['t5', 'Pod zemí', '5. patro podzemí', S => S.tower > 5], ['t20', 'Hluboko', '20. patro podzemí', S => S.tower > 20], ['t50', 'Na dně', '50. patro podzemí', S => S.tower > 50],
-  ['set', 'Celá sada', 'Obsaď všech 10 míst výbavou', S => SLOT_KEYS.every(k => S.gear[k])], ['p5', 'Kovářův přítel', 'Vylepši něco na +5', S => !!S.stats.plus5], ['p10x', 'Mistrovský kus', 'Vylepši něco na +10', S => !!S.stats.plus10], ['leg', 'Legenda', 'Získej legendární předmět', S => !!S.stats.legend],
+  ['set', 'Celá sada', 'Obsaď všech 10 míst výbavou', S => SLOT_KEYS.every(k => S.gear[k])], ['p5', 'Kovářův přítel', 'Vylepši něco na +5', S => topUp(S) >= 5], ['p10x', 'Mistrovská práce', 'Vylepši něco na +15', S => topUp(S) >= 15],
+  ['epic', 'Fialová záře', 'Získej epický kus', S => !!S.stats.epic], ['leg', 'Legenda', 'Získej legendární kus', S => !!S.stats.legend], ['wings', 'Křídla', 'Nos deset epických kusů naráz', S => epics(S) >= 10],
   ['pet', 'Nový kamarád', 'Pořiď si mazlíčka', S => S.pets.length > 1], ['duel', 'Přátelské klání', 'Vyhraj souboj s kamarádem', S => S.stats.duels >= 1], ['focus', 'Hluboký ponor', '10× splň úkol s časovačem', S => S.stats.focus >= 10],
 ];
 
 /** Postup k odznaku jako [mám, cíl]. Odznaky, které se nepočítají, vrací null. */
-const COUNTS = { h: S => S.stats.done, s: S => S.best, c: conquered, b: S => bossesDown(S), k: S => S.stats.kills, t: S => S.tower - 1 }, EXTRA = { p10: [S => S.stats.perfect, 10], bst: [S => Object.keys(S.stats.mobs).length, 24], set: [S => SLOT_KEYS.filter(k => S.gear[k]).length, 10], focus: [S => S.stats.focus, 10] };
+const COUNTS = { h: S => S.stats.done, s: S => S.best, c: conquered, b: S => bossesDown(S), k: S => S.stats.kills, t: S => S.tower - 1 }, EXTRA = { p10: [S => S.stats.perfect, 10], bst: [S => Object.keys(S.stats.mobs).length, 24], set: [S => SLOT_KEYS.filter(k => S.gear[k]).length, 10], wings: [epics, 10], p5: [topUp, 5], p10x: [topUp, 15], focus: [S => S.stats.focus, 10] };
 export function achGoal(S, id) { const m = /^([hscbkt])(\d+)$/.exec(id), e = EXTRA[id] || (m && [COUNTS[m[1]], +m[2]]); return e && e[1] > 1 ? [Math.min(e[1], e[0](S) || 0), e[1]] : null; }
 
 // ---------- Vesnice roste sama s počtem splněných úkolů ----------
@@ -330,14 +349,16 @@ const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).repla
 const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 const WEAPONS = ['sword', 'axe', 'hammer', 'dagger', 'staff', 'stick'];
 export function heroCode(S) {
-  const h = heroStats(S), g = S.gear, T = k => g[k] ? g[k].tier : -1, body = b64(JSON.stringify([2, S.name, h.level, h.atk, h.hp, +h.crit.toFixed(3), +h.red.toFixed(3), S.look, S.streak, T('helm'), T('armor'), T('boots'), T('gloves'), g.weapon?.icon || 'stick', T('weapon'), T('shield'), S.pet, petStage(S.stats.good)]));
-  return `HD2.${body}.${(hash(body) % 46656).toString(36)}`;
+  const h = heroStats(S), g = S.gear, kit = SLOT_KEYS.map(k => g[k] ? `${g[k].tier}${g[k].rar}` : '--').join(''), body = b64(JSON.stringify([3, S.name, h.level, h.atk, h.hp, +h.crit.toFixed(3), +h.red.toFixed(3), S.look, S.streak, kit, g.weapon?.icon || 'stick', S.pet, petStage(S.stats.good)]));
+  return `HD3.${body}.${(hash(body) % 46656).toString(36)}`;
 }
+/** Přečte kód hrdiny. Kódy z předchozí verze (HD2) neznají kvalitu a mají poloviční útok. */
 export function readCode(code) {
-  const m = String(code).match(/HD2\.([\w-]+)\.([0-9a-z]{1,3})/); if (!m || (hash(m[1]) % 46656).toString(36) !== m[2]) return null;
+  const m = String(code).match(/HD([23])\.([\w-]+)\.([0-9a-z]{1,3})/); if (!m || (hash(m[2]) % 46656).toString(36) !== m[3]) return null;
   try {
-    const a = JSON.parse(unb64(m[1])), n = (v, lo, hi) => { v = Number(v); if (!Number.isFinite(v)) throw 0; return clamp(v, lo, hi); }, L = a[7] || {}, T = i => n(a[i], -1, 8) | 0;
-    return { name: String(a[1]).slice(0, 16), level: n(a[2], 1, 999) | 0, atk: n(a[3], 1, 1e6), hp: n(a[4], 1, 1e7), crit: n(a[5], 0, .7), critDmg: 1.75, red: n(a[6], 0, .8), look: { hair: n(L.hair || 0, 0, 9) | 0, skin: n(L.skin || 0, 0, 9) | 0, cloth: n(L.cloth || 0, 0, 9) | 0, long: L.long ? 1 : 0, hat: HATS.some(h => h.id === L.hat) ? L.hat : '' }, streak: n(a[8], 0, 99999) | 0, gear: { helm: T(9), armor: T(10), boots: T(11), gloves: T(12), weapon: T(14), shield: T(15) }, weapon: WEAPONS.includes(a[13]) ? a[13] : 'stick', pet: PETS.some(p => p.id === a[16]) ? a[16] : 'egg', stage: n(a[17], 0, 4) | 0 };
+    const a = JSON.parse(unb64(m[2])), old = m[1] === '2', n = (v, lo, hi) => { v = Number(v); if (!Number.isFinite(v)) throw 0; return clamp(v, lo, hi); }, L = a[7] || {}, T = i => { const t = n(a[i], -1, 8) | 0; return t < 0 ? null : [t, 1]; }, icon = a[old ? 13 : 10], pet = a[old ? 16 : 11], weapon = WEAPONS.includes(icon) ? icon : 'stick';
+    const gear = old ? { helm: T(9), armor: T(10), boots: T(11), gloves: T(12), weapon: T(14), shield: T(15) } : Object.fromEntries(SLOT_KEYS.map((k, i) => [k, /^[0-8][0-5]$/.test(String(a[9]).slice(i * 2, i * 2 + 2)) ? [+a[9][i * 2], +a[9][i * 2 + 1]] : null])); if (gear.weapon) gear.weapon.push(weapon);
+    return { name: String(a[1]).slice(0, 16), level: n(a[2], 1, 999) | 0, atk: n(a[3], 1, 1e6) * (old ? 2 : 1), hp: n(a[4], 1, 1e7), crit: n(a[5], 0, .7), critDmg: 1.75, red: n(a[6], 0, .8), look: { hair: n(L.hair || 0, 0, 9) | 0, skin: n(L.skin || 0, 0, 9) | 0, cloth: n(L.cloth || 0, 0, 9) | 0, long: L.long ? 1 : 0, hat: HATS.some(h => h.id === L.hat) ? L.hat : '' }, streak: n(a[8], 0, 99999) | 0, gear, weapon, pet: PETS.some(p => p.id === pet) ? pet : 'egg', stage: n(a[old ? 17 : 12], 0, 4) | 0 };
   } catch { return null; }
 }
 

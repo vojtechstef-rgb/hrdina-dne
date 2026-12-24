@@ -10,7 +10,7 @@ import * as Focus from './focus.js';
 import * as Push from './push.js';
 import { sfx, unlock, setSound, music } from './audio.js';
 import { $, esc, toast, soon, sheetOpen, closeSheet } from './ui.js';
-import { A, app, show, refresh, open, hud, badge, ico, pl, heroImg } from './core.js';
+import { A, app, show, refresh, open, hud, badge, ico, pl, heroView } from './core.js';
 import { focusEnd } from './tasks.js';
 import './shops.js';
 import './fights.js';
@@ -25,7 +25,7 @@ const hint = () => !ios || installed ? '' : `<div class="panel row">${ico('home'
 function onboard(step, keep) {
   Scene.stop(); $('#hud').hidden = $('#nav').hidden = true; const m = $('#main'), y = keep ? m.scrollTop : 0; m.className = 'intro';
   m.innerHTML = [() => `<div class="scene"><canvas id="scene"></canvas></div><div class="pad"><h1>Hrdina dne</h1><p class="lead">Plň skutečné úkoly. Tvůj hrdina díky nim sílí.</p>${hint()}<button class="btn wide huge" data-a="on:1">Začít</button></div>`,
-  () => `<div class="pad"><h2>Tvůj hrdina</h2><div class="panel stack"><div class="hero-pick">${heroImg(ob.look, St.S.gear, 6)}</div><input type="text" id="o-name" maxlength="16" value="${esc(ob.name)}" placeholder="Jméno" autocomplete="off" enterkeyhint="done" aria-label="Jméno">${lookForm(ob.look)}</div><button class="btn wide" data-a="on:2">Pokračovat</button></div>`,
+  () => `<div class="pad"><h2>Tvůj hrdina</h2><div class="panel stack"><div class="hero-pick">${heroView(ob.look, St.S.gear, { k: 4, h: 40 })}</div><input type="text" id="o-name" maxlength="16" value="${esc(ob.name)}" placeholder="Jméno" autocomplete="off" enterkeyhint="done" aria-label="Jméno">${lookForm(ob.look)}</div><button class="btn wide" data-a="on:2">Pokračovat</button></div>`,
   () => `<div class="pad"><h2>Co chceš dělat každý den?</h2>${R.TEMPLATES.map((t, i) => `<button class="panel tpl ${ob.pick.has(i) ? 'on' : ''}" data-a="on-t:${i}" aria-pressed="${ob.pick.has(i)}">${ico(t[1], 3)}<span>${t[0]}</span><span class="c">${ob.pick.has(i) ? ico('check', 2) : ''}</span></button>`).join('')}<div class="stick"><button class="btn green wide" data-a="on-go">Vyrazit (${ob.pick.size})</button></div></div>`][step]();
   m.scrollTop = y; if (step === 0) Scene.start($('#scene'), { now: 1, from: 0 }); lookTo.f = step === 1 ? (k, v) => { ob.name = $('#o-name').value; ob.look[k] = v; onboard(1, 1); } : null;
 }
@@ -43,10 +43,10 @@ function newDay() {
   const away = Math.round((R.parseDay(T) - R.parseDay(old)) / 864e5) > 2, ok = R.goodDay(rep.done, rep.total), all = rep.total && rep.done === rep.total; if (!rep.total && !away) return hud();
   soon(() => open(`<div class="loot"><div class="rays">${ico(ok ? 'flame' : rep.shield ? 'shield' : 'sun', 7)}</div><h2>${away ? 'Vítej zpátky' : 'Nový den'}</h2><div class="nums"><div><b>${rep.done}/${rep.total}</b><span>${away ? 'naposledy' : 'včera'}</span></div><div><b>${S.streak}</b><span>série</span></div><div><b class="ht">${ico('heart', 2)}</b><span>plné životy</span></div></div>${rep.shield && S.streak ? '<p>Štít zachránil sérii.</p>' : rep.lost ? `<p>Série ${pl(rep.lost, 'den', 'dny', 'dní')} skončila. Dnes začíná nová.</p>` : ''}${St.comeback() ? '<p><b class="tag" style="background:#8a3fc4">První úkol +50 %</b></p>' : all ? '<p>Včera perfektně!</p>' : ''}</div><button class="btn wide" data-a="close">Jdeme na to</button>`, { mid: 1, label: 'Nový den' }));
 }
-/** Jednou po přechodu z první verze: co je jinak. */
+/** Jednou po přechodu ze starší verze: co je jinak. */
 function whatsNew() {
-  if (!S.seen.v1 || S.seen.v2) return; S.seen.v2 = 1; St.save(1);
-  soon(() => open(`<div class="loot"><div class="rays">${heroImg(S.look, S.gear, 6)}</div><h2>Velké přepracování</h2></div><div class="steps">${[['list', 'Všechny úkoly v jednom seznamu, jedna truhla denně.'], ['heart', 'Životy se samy nedoplní. Léčí lektvar za úkol nebo nový den.'], ['flag', 'Každá mapa má šest táborů a bosse. Začíná se od louky.'], ['armor', 'Deset kusů výbavy, materiál z každé mapy jiný.']].map(([i, t]) => `<div><span class="ic">${ico(i, 3)}</span><p>${t}</p></div>`).join('')}</div><p class="muted center">Úkoly, série i úroveň zůstaly. Stará výbava se proměnila v coiny.</p><button class="btn green wide" data-a="close">Vyrazit</button>`, { mid: 1, label: 'Co je nového' }));
+  if (S.seen.v3 !== 0) return; S.seen.v3 = 1; St.save(1);
+  soon(() => open(`<div class="loot"><div class="rays">${heroView(S.look, S.gear, { k: 3, h: 40, joy: 1 })}</div><h2>Co je nového</h2></div><div class="steps">${[['hero', 'Výbavu je na hrdinovi vidět. Lepší kvalita víc září.'], ['chest0', 'V denní truhle je vždy kus výbavy, občas epický.'], ['skull', 'Mapa je těžší. Hrdina roste hlavně z úkolů.'], ['moon', 'Nahoře běží čas do plných životů.']].map(([i, t]) => `<div><span class="ic">${ico(i, 3)}</span><p>${t}</p></div>`).join('')}</div><button class="btn green wide" data-a="close">Vyrazit</button>`, { mid: 1, label: 'Co je nového' }));
 }
 /** Svět se připraví na pozadí, aby se otevřel hned. */
 const later = () => setTimeout(() => World.isRunning() || World.prepare(), 1200);
@@ -60,7 +60,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (World.isRunning()) World.pause(true); music(false); if (S?.name) { badge(); St.saveNow(); } return; }
   newDay(); if (World.isRunning()) { if (!sheetOpen()) World.pause(false); music(S.set.music, Math.max(0, World.w.zone)); } else if (S?.name) refresh();
 });
-addEventListener('pagehide', () => S?.name && St.saveNow()); addEventListener('resize', () => { if (World.isRunning()) World.resize(); else if (S?.name) refresh(); }); setInterval(newDay, 60000);
+addEventListener('pagehide', () => S?.name && St.saveNow()); addEventListener('resize', () => { if (World.isRunning()) World.resize(); else if (S?.name) refresh(); }); setInterval(() => { newDay(); hud(); }, 20000);
 
 async function boot() {
   const known = await St.load(); Sp.buildMobs(); setSound(S.set.sound); await Promise.race([Promise.all(['20px Jersey', '20px Jersey10'].map(f => document.fonts.load(f, 'Aě'))), new Promise(r => setTimeout(r, 1500))]).catch(() => { }); St.onChange(refresh);

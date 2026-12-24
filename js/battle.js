@@ -6,6 +6,7 @@ import { cv, mix, dark, noise } from './pixel.js';
 import { rngFrom } from './rules.js';
 import { glow, isWinter } from './view.js';
 import { sfx } from './audio.js';
+import { backs } from './stage.js';
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 /** Kulisa: krajina dané oblasti, nebo kamenná chodba s loučemi (cave). gy = kde začíná zem. */
@@ -25,13 +26,14 @@ export function backdrop(w, h, zone, cave, gy = Math.round(h * .5)) {
   if (inside) { const lamps = [w * .22, w * .78], n = cv(w, h), q = n.getContext('2d'); q.fillStyle = cave ? 'rgb(120,104,166)' : 'rgb(150,144,200)'; q.fillRect(0, 0, w, h); q.globalCompositeOperation = 'lighten'; for (const x of lamps) q.drawImage(glow([255, 214, 150]), x - w * .5, gy * .5 - w * .5, w, w); g.globalCompositeOperation = 'multiply'; g.drawImage(n, 0, 0); g.globalCompositeOperation = 'source-over'; c.lamps = lamps.map(x => [Math.round(x), Math.round(gy * .56)]); for (const [x, y] of c.lamps) { px('#2b1b2e', x - 2, y, 5, 8); px('#8a5238', x - 1, y, 3, 7); } }
   c.gy = gy; return c;
 }
+for (let z = 0; z < 8; z++) backs.set(z, (w, h, y) => backdrop(w, h, z, 0, y - 15));
 const pics = {};
 /** Malý obrázek soupeře na pozadí jeho oblasti. */
 export function foePic(sprite, zone, { cave, key, w = 56, h = 50, k = 2, dim } = {}) {
   return pics[key + (dim ? '-' : '')] ||= (() => { const c = backdrop(w, h, zone, cave, Math.round(h * .55)), g = c.getContext('2d'), y = h - 7; g.fillStyle = 'rgba(28,18,48,.32)'; g.beginPath(); g.ellipse(w / 2, y, sprite.width * .4, 3, 0, 0, 7); g.fill(); g.drawImage(dim ? Sp.tint(sprite, '#1c1230', .86) : sprite, Math.round((w - sprite.width) / 2), y + 1 - sprite.height); return `<img class="px pic" src="${c.toDataURL()}" width="${w * k}" height="${h * k}" alt="">`; })();
 }
 
-/** a, b: { hp, now, img, hit, weapon }; log z rules.fight. Skončí po přehrání nebo přeskočení. */
+/** a, b: { hp, now } a k tomu buď fig (postava s výbavou), nebo img a hit (příšera); log z rules.fight. Skončí po přehrání nebo přeskočení. */
 export function play(el, a, b, log, zone, cave) {
   const c = el.querySelector('canvas'), g = c.getContext('2d'), D = Math.min(3, devicePixelRatio || 1), box = c.getBoundingClientRect(); c.width = Math.round(box.width * D); c.height = Math.round(box.height * D); const k = Math.max(2, Math.round(c.width / 98)), w = Math.ceil(c.width / k), h = Math.ceil(c.height / k), art = cv(w, h), q = art.getContext('2d'), bg = backdrop(w, h, zone, cave), fy = bg.gy + Math.round((h - bg.gy) * .5), fire = bg.lamps && P.flames(7, 10); g.imageSmoothingEnabled = q.imageSmoothingEnabled = false;
   const F = [a, b], X0 = [w * .27, w * .73], bars = el.querySelectorAll('.hpb'); let hp = [a.now ?? a.hp, b.now ?? b.hp], i = -1, t0 = 0, sp = 1, done = false, over = false, fl = [0, 0], parts = [], tx = [], raf = 0, shake = 0, end0 = 0, hit = false, lt = 0;
@@ -44,9 +46,10 @@ export function play(el, a, b, log, zone, cave) {
       if (e && p > .45 && !hit) { hit = true; const o = 1 - e.t, x = X0[o]; hp = e.hp; set(); if (e.miss) tx.push({ x, y: fy - 28, s: 'vedle', c: '#c9c3d4', t: 0 }); else { fl[o] = 130; shake = e.c ? 4 : 1.6; sfx(e.c ? 'crit' : 'hit'); tx.push({ x: x + Math.random() * 8 - 4, y: fy - 28, s: e.dmg, c: e.c ? '#ffd23e' : '#fff6e0', t: 0, b: e.c }); puff(x, fy - 10, e.c ? ['#ffd23e', '#fff6e0', '#ff9a2d'] : ['#fff6e0', '#ffd23e'], e.c ? 16 : 7, e.c ? 90 : 60); } }
       shake = Math.max(0, shake - dt * .02); q.drawImage(bg, 0, 0); if (fire) for (const [x, y] of bg.lamps) { q.drawImage(fire[Math.floor(T * 10 + x) % 6], x - 4, y - 10); q.globalCompositeOperation = 'lighter'; q.globalAlpha = .3 + Math.sin(T * 9 + x) * .04; q.drawImage(glow([255, 170, 80]), x - 26, y - 34, 53, 53); q.globalAlpha = 1; q.globalCompositeOperation = 'source-over'; }
       F.forEach((f, n) => {
-        const lost = over && hp[n] <= 0, won = over && !lost, im = fl[n] > 0 && Math.floor(fl[n] / 45) % 2 === 0 ? f.hit : f.img, d = n ? -1 : 1, x = X0[n] + (e?.t === n ? lunge * d * w * .27 : 0) - (fl[n] > 0 ? d * 2 : 0), hop = won ? Math.abs(Math.sin(T * 9)) * 5 : e?.t === n ? lunge * 4 : 0, br = !hop && Math.sin(T * 3.4 + n * 2) > .3 ? 1 : 0, y = fy + 6 - hop + (lost ? Math.min(6, end0 / 50) : 0);
-        q.fillStyle = 'rgba(28,18,48,.32)'; q.globalAlpha = lost ? Math.max(0, 1 - end0 / 500) : 1; q.beginPath(); q.ellipse(x, fy + 6, im.width * .38, 3, 0, 0, 7); q.fill(); q.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height + br), im.width, im.height - br);
-        if (f.weapon) { const W = f.weapon, a0 = e?.t === n ? -.7 + lunge * 2.3 : -.25; q.save(); q.translate(Math.round(x + d * 5), Math.round(y - 6)); if (n) q.scale(-1, 1); q.rotate(a0); q.drawImage(W, -1, 2 - W.height); q.restore(); if (e?.t === n && p > .3 && p < .62) { q.strokeStyle = '#fff6e0'; q.lineWidth = 2; q.beginPath(); q.arc(x + d * 8, y - 8, 14, n ? 2.2 : -1.1, n ? 4.2 : .9); q.stroke(); } } q.globalAlpha = 1;
+        const lost = over && hp[n] <= 0, won = over && !lost, white = fl[n] > 0 && Math.floor(fl[n] / 45) % 2 === 0, im = white ? f.hit : f.img, d = n ? -1 : 1, x = X0[n] + (e?.t === n ? lunge * d * w * .27 : 0) - (fl[n] > 0 ? d * 2 : 0), hop = won ? Math.abs(Math.sin(T * 9)) * 5 : e?.t === n ? lunge * 4 : 0, br = !hop && Math.sin(T * 3.4 + n * 2) > .3 ? 1 : 0, y = fy + 6 - hop + (lost ? Math.min(6, end0 / 50) : 0);
+        const al = lost ? Math.max(0, 1 - end0 / 500) : 1; q.fillStyle = 'rgba(28,18,48,.32)'; q.globalAlpha = al; q.beginPath(); q.ellipse(x, fy + 6, im ? im.width * .38 : 9, 3, 0, 0, 7); q.fill();
+        if (im) q.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height + br), im.width, im.height - br);
+        else { const hitting = e?.t === n && p > .18 && p < .72, u = (p - .18) / .54, turn = hitting ? d * (-1.5 + u * 2.3) + (n ? Math.PI : 0) : null; Sp.paint(q, f.fig, (n ? 'l' : 'r') + 'i' + Math.floor(T * 5 + n) % 4, Math.round(x), Math.round(y), 1, { t: T, hit: white, turn, alpha: al }); if (hitting && u > .25) { q.strokeStyle = f.fig.wp.rar > 2 ? Sp.TRIM[f.fig.wp.rar][0] : '#fff6e0'; q.lineWidth = 2; q.beginPath(); const c0 = turn - d * .9, c1 = turn; q.arc(x, y - 9, 12 + f.fig.wp.len * .55, Math.min(c0, c1), Math.max(c0, c1)); q.stroke(); } } q.globalAlpha = 1;
       });
       fl = fl.map(v => Math.max(0, v - dt)); for (const u of parts) { u.x += u.vx * dt / 1000; u.y += u.vy * dt / 1000; u.vy += .16 * dt; u.l -= dt / 1000; q.fillStyle = u.c; q.fillRect(Math.round(u.x), Math.round(u.y), 1, 1); } parts = parts.filter(u => u.l > 0);
       const sx = Math.round((Math.random() - .5) * shake) * k, sy = Math.round((Math.random() - .5) * shake) * k; g.drawImage(art, sx, sy, w * k, h * k); g.textAlign = 'center'; g.lineJoin = 'round'; for (const u of tx) { u.t += dt / 1000; g.font = `${(u.b ? 15 : 11) * k}px Jersey10`; g.lineWidth = k * 1.6; g.strokeStyle = '#2b1b2e'; g.globalAlpha = Math.min(1, Math.max(0, (1 - u.t) * 2.5)); const y = (u.y - (1 - (1 - Math.min(1, u.t)) ** 3) * 16) * k; g.strokeText(u.s, u.x * k, y); g.fillStyle = u.c; g.fillText(u.s, u.x * k, y); } g.globalAlpha = 1; tx = tx.filter(u => u.t < 1);

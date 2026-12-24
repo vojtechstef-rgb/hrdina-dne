@@ -7,26 +7,26 @@ import * as World from './world.js';
 import * as View from './view.js';
 import { sfx } from './audio.js';
 import { $, esc, title, toast, sheetOpen, closeSheet } from './ui.js';
-import { A, views, open, hud, nav, awards, ico, pl, mobImg } from './core.js';
+import { A, views, open, hud, nav, awards, ico, pl, dawn, cures } from './core.js';
 import { lootSheet } from './items.js';
 const { w } = World, el = () => $('#world'); let near = null, tick = 0;
 
 views.svet = {
   draw(m, keep) {
-    if (keep && World.isRunning()) return; const c = el(); m.hidden = true; c.hidden = false; c.innerHTML = `<canvas></canvas><button class="goal" data-a="map"></button><button class="btn night sq wmap" data-a="map" aria-label="Mapa">${ico('map', 2)}</button><div class="wshops">${[['smith', 'anvil', 'Kovář'], ['magic', 'cauldron', 'Čaroobchod'], ['shop', 'bag', 'Kupec'], ['pets', 'paw', 'Zvěřinec']].map(([k, i, n]) => `<button class="sk" data-a="shop:${k}" aria-label="${n}">${ico(i, 2)}</button>`).join('')}</div><div class="wdo"></div><button class="btn night wauto" data-a="auto">Auto</button><div class="wact">${Object.entries(World.SKILLS).map(([k, s]) => `<button class="sk" data-a="sk:${k}" aria-label="${s.name}">${ico(s.icon, 3)}<i></i></button>`).join('')}<button class="sk" data-a="drink" aria-label="Lektvar">${ico('potion', 3)}<small></small></button></div>`;
+    if (keep && World.isRunning()) return; const c = el(); m.hidden = true; c.hidden = false; c.innerHTML = `<canvas></canvas><button class="goal" data-a="map"></button><button class="btn night sq wmap" data-a="map" aria-label="Mapa">${ico('map', 2)}</button><div class="wshops">${[['smith', 'anvil', 'Kovář'], ['magic', 'cauldron', 'Čaroobchod'], ['shop', 'bag', 'Kupec'], ['pets', 'paw', 'Zvěřinec']].map(([k, i, n]) => `<button class="sk" data-a="shop:${k}" aria-label="${n}">${ico(i, 2)}</button>`).join('')}</div><div class="wdo"></div><button class="btn night wauto" data-a="auto">Auto</button><div class="wact">${Object.entries(World.SKILLS).map(([k, s]) => `<button class="sk" data-a="sk:${k}" aria-label="${s.name}">${ico(s.icon, 3)}<i></i></button>`).join('')}<button class="sk" data-a="drink" aria-label="Lektvar">${ico('potion', 3)}<i></i><small></small></button></div>`;
     const v = $('canvas', c); View.setQuality(S.set.q ?? 2); World.start(v); World.setHudTop(66); joystick(v); if (!S.seen.move) c.insertAdjacentHTML('beforeend', `<div class="tip">${ico('hero', 2)}Táhni prstem kamkoli</div>`); clearInterval(tick); tick = setInterval(cool, 120); over(); if (sheetOpen()) World.pause(true);
   },
   leave() { clearInterval(tick); World.stop(); S.set.q = View.info().quality; const c = el(); c.hidden = true; c.innerHTML = ''; near = null; $('#main').hidden = false; awards(); },
 };
 /** Tlačítka nad světem podle toho, kde hrdina je a co umí. */
 function over() {
-  const c = el(); if (c.hidden || !w.hero) return; const town = w.zone < 0; c.classList.toggle('town', town); for (const n in World.SKILLS) $(`[data-a="sk:${n}"]`, c).hidden = town || !World.has(n); $('.wact small', c).textContent = S.potions; $('.wact [data-a=drink]', c).hidden = town; $('.wauto', c).hidden = town; $('.wauto', c).classList.toggle('on', World.input.auto); hud();
+  const c = el(); if (c.hidden || !w.hero) return; const town = w.zone < 0; c.classList.toggle('town', town); c.classList.toggle('left', S.set.hand !== 'r'); for (const n in World.SKILLS) $(`[data-a="sk:${n}"]`, c).hidden = town || !World.has(n); $('.wact small', c).textContent = S.potions; $('.wact [data-a=drink]', c).hidden = town; $('.wauto', c).hidden = town; $('.wauto', c).classList.toggle('on', World.input.auto); hud();
 }
-function cool() { const c = el(); if (!World.isRunning()) return; c.classList.toggle('duel', !!w.foe && !w.foe.dead); for (const n in World.SKILLS) $(`[data-a="sk:${n}"] i`, c).style.height = 100 * World.cds[n] / World.SKILLS[n].cd + '%'; }
-/** Joystick vznikne tam, kde prst dopadne. Krátké klepnutí v městečku otevře dům. */
+function cool() { const c = el(); if (!World.isRunning()) return; c.classList.toggle('duel', !!w.foe && !w.foe.dead); for (const n in World.SKILLS) $(`[data-a="sk:${n}"] i`, c).style.height = 100 * World.cds[n] / World.SKILLS[n].cd + '%'; $('.wact [data-a=drink] i', c).style.height = 100 * World.cds.drink / World.DRINK + '%'; }
+/** Joystick vznikne tam, kde prst dopadne. Krátké klepnutí v městečku otevře dům, ťuknutí druhým prstem je úskok. */
 function joystick(c) {
   let id = null, ox = 0, oy = 0, j = null, t0 = 0, far = 0; const I = World.input, box = el(), end = e => { if (e.pointerId !== id) return; id = null; I.dx = I.dy = 0; j?.remove(); j = null; if (e.type === 'pointerup' && far < 9 && performance.now() - t0 < 350) { const b = c.getBoundingClientRect(), p = World.tapAt(e.clientX - b.left, e.clientY - b.top); if (p) visit(p); } };
-  c.onpointerdown = e => { if (id !== null) return; id = e.pointerId; try { c.setPointerCapture(id); } catch { } const b = box.getBoundingClientRect(); ox = e.clientX; oy = e.clientY; t0 = performance.now(); far = 0; j = document.createElement('div'); j.className = 'joy'; j.innerHTML = '<i></i>'; j.style.left = ox - b.left + 'px'; j.style.top = oy - b.top + 'px'; box.append(j); };
+  c.onpointerdown = e => { if (id !== null) return void (w.zone >= 0 && World.has('dash') && World.skill('dash')); id = e.pointerId; try { c.setPointerCapture(id); } catch { } const b = box.getBoundingClientRect(); ox = e.clientX; oy = e.clientY; t0 = performance.now(); far = 0; j = document.createElement('div'); j.className = 'joy'; j.innerHTML = '<i></i>'; j.style.left = ox - b.left + 'px'; j.style.top = oy - b.top + 'px'; box.append(j); };
   c.onpointermove = e => {
     if (e.pointerId !== id) return; const b = box.getBoundingClientRect(); let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx, dy), m = Math.min(l, 44); far = Math.max(far, l); if (l > 74) { ox += dx * (1 - 74 / l); oy += dy * (1 - 74 / l); j.style.left = ox - b.left + 'px'; j.style.top = oy - b.top + 'px'; }
     if (l > 6) { I.dx = dx / l * Math.min(1, l / 34); I.dy = dy / l * Math.min(1, l / 34); } else I.dx = I.dy = 0; j.firstChild.style.transform = l ? `translate(${dx / l * m}px,${dy / l * m}px)` : ''; if (l > 30 && !S.seen.move) { S.seen.move = 1; St.save(1); $('.tip', box)?.remove(); }
@@ -63,11 +63,10 @@ Object.assign(World.hooks, {
   title(n, s, big) { const c = el(); $('.wname', c)?.remove(); c.insertAdjacentHTML('beforeend', `<div class="wname ${big ? 'big' : ''}">${esc(n)}${s ? `<small>${esc(s)}</small>` : ''}</div>`); const e = $('.wname', c); setTimeout(() => e.remove(), 2700); },
   goal(g) { const b = $('.goal'); if (!b) return; b.hidden = !g; if (g) b.innerHTML = `${ico(g.boss ? 'skull' : 'flag', 2)}<span>${g.name}</span><b class="d${R.danger(g.lv, St.level())}">${g.lv}</b>`; },
   level(l) { const s = Object.values(World.SKILLS).find(q => q.lv === l); if (s) toast(`Umíš ${s.name}`, { icon: s.icon, color: '#ffe27a', ms: 3600 }); over(); },
-  loot(it, sold) { const wear = !sold && St.usable(it); toast(sold ? `${it.name}: prodáno, batoh je plný` : it.name, { icon: it.icon, tier: it.tier, color: R.RAR[it.rar].color, ...(wear ? { btn: 'Nasadit', act: () => A.equip(it.id) } : {}), ms: 4200 }); nav(); },
+  loot(it, sold) { const wear = !sold && St.usable(it); toast(sold ? `${it.name}: prodáno, batoh je plný` : it.name, { it, color: R.RAR[it.rar].color, ...(wear ? { btn: 'Nasadit', act: () => A.equip(it.id) } : {}), ms: 4200 }); nav(); },
   camp(r) {
     const z = R.ZONES[r.z]; nav(); awards(); if (!r.first) return toast('', { html: `<span>${ico('coin', 1)}+${r.coins}</span><span>${ico('mat' + r.tier, 1)}+${r.mat}</span><span>${ico('xp', 1)}+${r.xp}</span>`, icon: 'flag' });
-    lootSheet({ name: r.boss ? r.name : `Tábor ${r.c + 1} je tvůj`, img: r.boss ? mobImg(r.id, 4) : ico('flag', 7), r, text: r.boss ? `„${R.BOSSES[r.id].end}“${r.z < 7 ? `<br><b class="tag">Otevřeno: ${R.ZONES[r.z + 1].name}</b>` : ''}` : '' });
+    lootSheet({ name: r.boss ? r.name : `Tábor ${r.c + 1} je tvůj`, img: ico('flag', 7), r, kind: r.boss ? 1 : 0, text: r.boss ? `„${R.BOSSES[r.id].end}“${r.z < 7 ? `<br><b class="tag">Otevřeno: ${R.ZONES[r.z + 1].name}</b>` : ''}` : '' });
   },
-  died() { const p = St.progress(), l = p.total - p.done; open(`<div class="loot"><div class="pale">${ico('skull', 7)}</div><h2>Tentokrát ne</h2><div class="hearts">${ico('heart', 3)}<b>1/${St.life().max}</b></div></div>${S.potions ? `<button class="btn wide" data-a="revive">${ico('potion', 2)}Vypít lektvar (${S.potions})</button>` : ''}${l ? `<button class="btn ${S.potions ? 'plain' : 'green'} wide" data-a="tab:ukoly">${ico('list', 2)}Splnit úkol</button>` : ''}<button class="btn plain wide" data-a="shop:smith">${ico('anvil', 2)}Kovář</button>${!l && !S.potions ? '<p class="center muted">Zítra máš zase plné životy.</p>' : ''}`, { mid: 1, label: 'Konec souboje' }); },
+  died() { open(`<div class="loot"><div class="pale">${ico('skull', 7)}</div><h2>Tentokrát ne</h2>${dawn()}</div>${cures()}<button class="btn plain wide" data-a="shop:smith">${ico('anvil', 2)}Kovář</button>`, { mid: 1, label: 'Konec souboje' }); },
 });
-A.revive = () => { World.drink() || St.drink(); sfx('heal'); World.hooks.died(); if (S.hp >= 1 || !S.potions) closeSheet(); };

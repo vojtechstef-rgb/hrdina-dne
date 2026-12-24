@@ -12,6 +12,9 @@ const FX = {
   level: () => seq([523, 659, 784, 1047, 784, 1047, 1319], .08, .2, 'square', .06), chest: () => seq([392, 523, 659, 784, 1047, 1319], .07, .18, 'triangle', .1), loot: () => seq([659, 880, 1175], .07, .2, 'triangle', .1),
   win: () => seq([523, 523, 523, 659, 784, 0, 659, 784], .1, .18, 'square', .05), lose: () => seq([392, 330, 262, 196], .16, .25, 'square', .05), skill: () => { noise(ac.currentTime, .2, .05); tone(300, ac.currentTime, .2, 'triangle', .1, 900); },
   boss: () => seq([110, 0, 104, 0, 98, 98], .14, .3, 'sawtooth', .06), heal: () => seq([440, 554, 659], .06, .16, 'triangle', .08),
+  junk: () => { noise(ac.currentTime, .09, .04); tone(150, ac.currentTime, .12, 'triangle', .09, 90); },
+  epic: () => { noise(ac.currentTime, .3, .04); seq([392, 523, 659, 784, 1047], .06, .3, 'triangle', .1); seq([0, 0, 0, 0, 0, 1319, 1568, 1319, 1568, 2093], .07, .3, 'square', .035); },
+  legend: () => { noise(ac.currentTime, .5, .06); tone(98, ac.currentTime, .7, 'sawtooth', .05, 392); seq([523, 659, 784, 1047, 1319, 1568, 2093], .08, .5, 'triangle', .1); seq([0, 0, 0, 0, 0, 0, 0, 1568, 2093, 2637, 2093, 2637, 3136], .08, .4, 'square', .035); },
 };
 // Jemné cvaknutí telefonu: přepínač v Safari dává haptickou odezvu i webu. Jinde se nic nestane.
 let hap = null;

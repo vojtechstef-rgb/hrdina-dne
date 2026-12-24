@@ -26,3 +26,6 @@ export function outline(c, col = OUT) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) add.push((y * w + x) * 4);
   for (const i of add) { D[i] = R; D[i + 1] = G; D[i + 2] = B; D[i + 3] = 255; } g.putImageData(im, 0, 0); return c;
 }
+/** Měkká kulatá záře dané barvy [r, g, b]. */
+const glows = {};
+export function glow(col) { const k = col.join(); return glows[k] ||= (() => { const c = cv(64, 64), x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 0, 32, 32, 32), a = v => `rgba(${k},${v})`; for (const [s, v] of [[0, 1], [.2, .82], [.45, .42], [.7, .14], [1, 0]]) q.addColorStop(s, a(v)); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return c; })(); }

@@ -1,6 +1,6 @@
 # Hrdina dne
 
-Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Splněný úkol dá zkušenosti, coiny a lektvar. Životy se ve světě samy nedoplňují, takže další tábor padne díky tomu, co se povede ve skutečnosti.
+Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Splněný úkol dá zkušenosti, coiny a lektvar. Životy se ve světě samy nedoplňují a z příšer skoro nic nekápne, takže hrdina sílí hlavně tím, co se povede ve skutečnosti.
 
 - **Hrát:** https://vojtechstef-rgb.github.io/hrdina-dne/ (iPhone: Safari → Sdílet → Přidat na plochu)
 - **Bez závislostí:** čisté HTML, CSS a JavaScript. Grafika i zvuky vznikají v kódu.
@@ -8,9 +8,11 @@ Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Spln�
 
 ## Jak hra funguje
 
-- **Úkoly:** jeden seznam na dnešek, jedna truhla za splnění všeho. Den platí do série od 60 %.
-- **Svět:** městečko a 8 map, na každé 6 očíslovaných táborů a boss. Náčelník tábora otevírá cestu dál.
-- **Výbava:** 10 míst a 8 materiálů, z každé mapy jiný. Kusy padají, vyrábí je kovář a dají se desetkrát vylepšit.
+- **Úkoly:** jeden seznam na dnešek, jedna truhla za splnění všeho. Den platí do série od 60 %. Dávají přes 90 % zkušeností i většinu coinů.
+- **Svět:** městečko a 8 map, na každé 6 očíslovaných táborů a boss. Náčelník tábora otevírá cestu dál. Plné životy přijdou každý den ve 4:00, odpočet je v horní liště.
+- **Výbava:** 10 míst, 8 materiálů a 6 kvalit od mizerné po legendární. Všechno je vidět na hrdinovi a od vzácné kvality to září.
+- **Kvalita:** jen padá nebo se kupuje. Většinou je to brak, šance na epický kus ale s každou denní truhlou roste. Dobrý kus se neztratí: kovář ho překove na lepší materiál, jde vyměnit na jiné místo a tři stejně dobré se spojí v jeden lepší.
+- **Vylepšení:** stojí jen coiny a patří k místu, takže platí i pro další kusy.
 - **Souboje:** denní boss, podzemí a aréna přátel přes kódy.
 
 ## Upozornění do telefonu
@@ -30,7 +32,9 @@ Webová aplikace se sama v daný čas neozve, musí ji vzbudit server. Tím je s
 | `js/rules.js` | pravidla, odměny, příšery, předměty (čisté funkce) |
 | `js/state.js` | stav, ukládání, dny, série a převod starší hry |
 | `js/world.js`, `js/map.js`, `js/view.js` | chování světa, generátor map, kreslení se světlem a stíny |
-| `js/mobs.js`, `js/props.js`, `js/houses.js`, `js/icons.js`, `js/sprites.js` | kresby |
+| `js/wear.js`, `js/figure.js`, `js/stage.js` | kresby výbavy, skládání hrdiny do vrstev, živý hrdina v aplikaci |
+| `js/reveal.js` | otevírání truhly |
+| `js/mobs.js`, `js/props.js`, `js/houses.js`, `js/icons.js`, `js/sprites.js` | ostatní kresby |
 | `js/app.js`, `js/core.js`, `js/ui.js` | start aplikace, záložky, listy a hlášky |
 | `js/tasks.js`, `js/play.js`, `js/fights.js`, `js/hero.js`, `js/wins.js` | pět záložek |
 | `js/shops.js`, `js/items.js`, `js/battle.js` | obchody, předměty, souboj jeden na jednoho |

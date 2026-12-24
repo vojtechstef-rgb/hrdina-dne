@@ -3,47 +3,78 @@ import * as R from './rules.js';
 import * as St from './state.js';
 import { S } from './state.js';
 import * as World from './world.js';
-import { matIcon } from './sprites.js';
+import { matIcon, itemIco } from './sprites.js';
 import { sfx, haptic } from './audio.js';
 import { gains, toast } from './ui.js';
-import { A, open, after, ico, esc, title, levelSoon, closeSheet } from './core.js';
-/** Obrys pro prázdné místo ve výbavě. */
-export const SHAPE = { weapon: 'sword', shield: 'buckler', gloves: 'gloves', ring: 'ring', amulet: 'amulet', helm: 'helm', armor: 'armor', belt: 'belt', boots: 'boots', talisman: 'talisman' };
-/** Rámeček s předmětem. opt: a = akce, mark = značka v rohu, on = vybraný, val = hodnota pod ikonou. */
-export function box(it, { slot = it?.slot, a, mark = '', on, val, k = 3 } = {}) {
-  const T = a ? 'button' : 'span', s = R.SLOTS[slot]; return `<${T} class="slot ${it ? 'r' + it.rar : 'none'} ${on ? 'on' : ''}" ${a ? `data-a="${a}"` : ''} aria-label="${esc(it ? it.name : s.name)}">${ico(it ? it.icon : SHAPE[slot], k, '', it ? it.tier : 3)}${it?.plus ? `<small>+${it.plus}</small>` : ''}${mark}${val && it ? `<em>${R.statText(s.stat, R.itemValue(it))}</em>` : ''}</${T}>`;
+import { lootView } from './reveal.js';
+import { A, open, after, ico, $, esc, title, levelSoon, closeSheet } from './core.js';
+const worn = it => !!it && S.gear[it.slot] === it, EMPTY = { weapon: 'sword' };
+/** Rámeček s předmětem. opt: a = akce, mark = značka v rohu, on = vybraný, val = hodnota pod ikonou, fit = velikost ikony. */
+export function box(it, { slot = it?.slot, a, mark = '', on, val, fit = 46 } = {}) {
+  const T = a ? 'button' : 'span', s = R.SLOTS[slot], n = worn(it) ? St.upOf(slot) : 0; return `<${T} class="slot ${it ? 'r' + it.rar : 'none'} ${on ? 'on' : ''}" ${a ? `data-a="${a}"` : ''} aria-label="${esc(it ? `${it.name}${n ? ` +${n}` : ''}, ${R.RAR[it.rar].name.toLowerCase()}` : s.name)}">${itemIco(it || { slot, tier: 1, rar: 1, icon: EMPTY[slot] }, fit)}${n ? `<small>+${n}</small>` : ''}${mark}${val && it ? `<em>${R.statText(s.stat, R.itemValue(it, n))}</em>` : ''}</${T}>`;
 }
 export const UP = `<i class="mk">${ico('up', 1)}</i>`;
 const chip = (k, t, c = '') => `<span class="chip ${c}">${ico(R.STAT[k]?.icon || 'coin', 1)}${String(t).replace(/ %/g, '\u00a0%')}</span>`, sign = (k, v) => (v > 0 ? '+' : '−') + R.statText(k, Math.abs(v));
-/** Co předmět dává: hlavní hodnota a přídavky. */
-export const gives = it => chip(R.SLOTS[it.slot].stat, `${R.STAT[R.SLOTS[it.slot].stat].name.toLowerCase()} +${R.statText(R.SLOTS[it.slot].stat, R.itemValue(it))}`) + bonus(it.af || {});
+/** Co předmět dává na svém místě i s vylepšením: hlavní hodnota a přídavky. */
+export const gives = (it, n = St.upOf(it.slot)) => chip(R.SLOTS[it.slot].stat, `${R.STAT[R.SLOTS[it.slot].stat].name.toLowerCase()} +${R.statText(R.SLOTS[it.slot].stat, R.itemValue(it, n))}`) + bonus(it.af || {});
 const V = { atk: q => q.atk, hp: q => q.hp, def: q => q.def, crit: q => q.crit * 100, luck: q => q.luck * 100 };
 /** Rozdíl mezi hrdinou teď a hrdinou b. */
 export function diff(b) { const a = St.stats(); return Object.entries(V).map(([k, f]) => [k, f(b) - f(a)]).filter(([k, d]) => Math.abs(d) >= (R.STAT[k].pct ? .05 : 1)).map(([k, d]) => chip(k, sign(k, d), d > 0 ? 'up' : 'dn')).join('') || '<span class="muted">beze změny</span>'; }
-/** O kolik se hrdina změní, když si ten kus vezme místo toho svého. */
-export const change = (it, slot = it.slot) => diff(R.heroStats({ ...S, gear: { ...S.gear, [slot]: it } }, St.today()));
+/** O kolik se hrdina změní s jiným kusem, nebo s jiným vylepšením místa. */
+export const change = (it, slot = it.slot, n = St.upOf(slot)) => diff(R.heroStats({ ...S, gear: { ...S.gear, [slot]: it }, up: { ...S.up, [slot]: n } }, St.today()));
 export const bonus = b => Object.entries(b).map(([k, v]) => chip(k, `${R.AFFIX[k]} +${v} %`)).join('');
 export const price = (coins, mat, tier) => `${ico('coin', 2)}${coins}${mat ? ` ${ico(matIcon(tier), 2)}${mat}` : ''}`;
+export const quality = it => `<b class="ql q${it.rar}">${R.RAR[it.rar].name}</b>`;
+const lock = it => `<span class="chip dn">${ico('lock', 1)}od úrovně ${R.TIERS[it.tier].lv}</span>`;
 /** Můj kus → nový kus, vedle toho jméno a co se změní. */
-export const versus = (it, btn) => `<div class="vsi">${box(S.gear[it.slot], { slot: it.slot, k: 2 })}<b>›</b>${box(it, { k: 2 })}<div class="grow"><h3 style="color:${R.RAR[it.rar].ink}">${esc(it.name)}</h3><div class="chips">${St.level() < R.TIERS[it.tier].lv ? `<span class="chip dn">${ico('lock', 1)}od úrovně ${R.TIERS[it.tier].lv}</span>` : change(it)}</div></div>${btn}</div>`;
+export const versus = (it, btn = '') => `<div class="vsi">${box(S.gear[it.slot], { slot: it.slot, fit: 34 })}<b>›</b>${box(it, { fit: 34 })}<div class="grow"><h3>${esc(it.name)}</h3><div class="chips">${St.level() < R.TIERS[it.tier].lv ? lock(it) : change(it)}</div></div>${btn}</div>`;
+
+// ---------- Práce kováře: stejná tlačítka v kovárně i v detailu nošeného kusu ----------
+export function upBtn(slot) {
+  const it = S.gear[slot], n = St.upOf(slot); if (!it) return ''; if (n >= St.level()) return `<button class="btn wide" disabled>${ico('lock', 2)}+${n + 1} od úrovně ${n + 1}</button>`;
+  return `<button class="btn blue wide deal" data-a="up:${slot}" ${St.canUp(slot) ? '' : 'disabled'}><span>Vylepšit na +${n + 1}<span class="chips">${change(it, slot, n + 1)}</span></span><span class="pr">${price(R.upCost(slot, n))}</span></button>`;
+}
+export function workBtn(slot) {
+  const w = St.work(slot); if (!w) return ''; return `<button class="btn green wide deal" data-a="forge:${slot}" ${w.ok ? '' : 'disabled'}>${box(w.item, { fit: 34 })}<span>${w.make ? 'Vyrobit' : 'Překovat'}<span class="chips">${change(w.item)}</span></span><span class="pr">${price(w.coins, w.mat, w.tier)}</span></button>`;
+}
+/** Po práci překreslí list, ze kterého se klepalo. */
+const redo = slot => { after(); if ($('.tabs4')) A.smith(slot); else itemSheet(S.gear[slot], 1); };
+A.up = slot => { if (!St.upgrade(slot)) return; haptic(); sfx('crit'); redo(slot); $(`.sheet .slot.on,.sheet .head .slot`)?.classList.add('hitit'); };
+A.forge = slot => { const make = !S.gear[slot], it = St.forge(slot); if (!it) return; haptic(); sfx('chest'); toast(make ? it.name : `Překováno: ${it.name}`, { it }); if (World.isRunning()) World.refresh(); redo(slot); };
 
 /** Detail předmětu se vším, co se s ním dá udělat. */
 export function itemSheet(it, keep) {
-  const worn = Object.values(S.gear).includes(it), s = R.SLOTS[it.slot], c = R.upgradeCost(it), max = (it.plus || 0) >= R.MAX_PLUS, next = { ...it, plus: (it.plus || 0) + 1 }; if (it.fresh) { delete it.fresh; St.save(1); }
-  open(`${title(esc(it.name) + (it.plus ? ` +${it.plus}` : ''), `<b style="color:${R.RAR[it.rar].ink}">${R.RAR[it.rar].name} kus</b>`, box(it, { k: 4 }))}<div class="chips big">${gives(it)}</div>
-  ${worn ? '' : `<div class="vsi">${box(S.gear[it.slot], { slot: it.slot, k: 2 })}<b>›</b>${box(it, { k: 2 })}<div class="grow chips big">${change(it)}</div></div>`}
-  ${worn ? '' : R.canWear(it, St.level()) ? `<button class="btn ${St.better(it) ? 'green' : 'plain'} wide" data-a="equip:${it.id}">Nasadit</button>` : `<button class="btn wide" disabled>${ico('lock', 2)}Od úrovně ${R.TIERS[it.tier].lv}</button>`}
-  ${it.tier && !max ? `<button class="btn blue wide" data-a="upg:${it.id}" ${St.canUpgrade(it) ? '' : 'disabled'}><span>Vylepšit na ${R.statText(s.stat, R.itemValue(next))}</span><span class="pr">${price(c.coins, c.mat, it.tier)}</span></button>` : ''}
-  ${worn ? `<button class="btn plain wide" data-a="unequip:${it.slot}">Sundat</button>` : `<button class="btn plain wide" data-a="sell:${it.id}"><span>Prodat</span><span class="pr">${price(R.sellPrice(it))}</span></button>`}`, { label: it.name, keep });
+  const mine = worn(it), n = St.upOf(it.slot), three = St.trio(it), can = R.canWear(it, St.level()), left = `<button class="btn plain grow" data-a="`; if (it.fresh) { delete it.fresh; St.save(1); }
+  open(`${title(esc(it.name) + (mine && n ? ` +${n}` : ''), quality(it), box(it, { fit: 46 }))}<div class="chips big">${gives(it)}</div>${mine ? `${workBtn(it.slot)}${upBtn(it.slot)}<button class="btn plain wide" data-a="unequip:${it.slot}">Sundat</button>` : `<div class="vsi">${box(S.gear[it.slot], { slot: it.slot, fit: 34 })}<b>›</b>${box(it, { fit: 34 })}<div class="grow chips big">${change(it)}</div></div>
+  ${can ? `<button class="btn ${St.better(it) ? 'green' : 'plain'} wide" data-a="equip:${it.id}">Nasadit</button>` : `<button class="btn wide" disabled>${ico('lock', 2)}Od úrovně ${R.TIERS[it.tier].lv}</button>`}
+  ${St.canSwap(it) || three.length ? `<div class="row">${St.canSwap(it) ? `${left}swap:${it.id}">${ico('swap', 2)}Vyměnit</button>` : ''}${three.length ? `${left}fuse:${it.id}" ${three.length < 3 ? 'disabled' : ''}>${ico('merge', 2)}Spojit ${three.length}/3</button>` : ''}</div>` : ''}
+  <button class="btn plain wide" data-a="sell:${it.id}"><span>Prodat</span><span class="pr">${price(R.sellPrice(it))}</span></button>`}`, { label: it.name, keep });
 }
 A.item = id => { const it = St.byId(id); if (it) itemSheet(it); };
 A.equip = id => { if (!St.equip(id)) return; sfx('loot'); closeSheet(); if (World.isRunning()) World.refresh(); after(); };
-A.unequip = slot => { St.unequip(slot); closeSheet(); after(); };
-A.sell = id => { const p = St.sell(id); sfx('coin'); closeSheet(); toast(`+${p}`, { icon: 'coin' }); after(); };
-A.upg = id => { const it = St.byId(id); if (!it || !St.upgrade(it)) return; haptic(); sfx('crit'); itemSheet(it, 1); after(); };
+A.unequip = slot => { St.unequip(slot); closeSheet(); if (World.isRunning()) World.refresh(); after(); };
+A.sell = id => { const p = St.sell(id); if (!p) return; sfx('coin'); closeSheet(); toast(`+${p}`, { icon: 'coin' }); after(); };
 
-/** Odměna: jediné okno pro truhlu, tábor, bosse i podzemí. */
-export function lootSheet({ name, img, r, text = '', btn = '', bad }) {
-  const it = r?.item, wear = it && !r.sold && St.usable(it); if (!bad) sfx('chest');
-  open(`<div class="loot"><div class="${bad ? 'pale' : 'rays'}">${img}</div><h2>${name}</h2>${text ? `<p>${text}</p>` : ''}${r ? gains(r) : ''}</div>${it ? versus(it, '') + (r.sold ? `<p class="center muted">Batoh je plný, kus se prodal za ${r.sold}.</p>` : '') : ''}${wear ? `<button class="btn green wide" data-a="equip:${it.id}">Nasadit</button>` : ''}${btn}<button class="btn ${wear || btn ? 'plain' : 'gold'} wide" data-a="close">${bad ? 'Zavřít' : wear ? 'Do batohu' : 'Super'}</button>`, { mid: 1, label: name }); if (r) levelSoon(r);
+// ---------- Výměna a spojení: vybere se místo, na které má nový kus padnout ----------
+const places = (act, id, no) => `<div class="grid5">${R.SLOT_KEYS.map(k => k === no ? `<span class="off">${box(S.gear[k], { slot: k })}</span>` : box(S.gear[k], { slot: k, a: `${act}:${id}:${k}`, val: 1 })).join('')}</div>`;
+A.swap = id => { const it = St.byId(id); if (!it || !St.canSwap(it)) return; const p = R.swapPrice(it); open(`${title('Vyměnit', `za ${R.RAR[it.rar].name.toLowerCase()} kus na jiné místo`, box(it))}<div class="row"><span class="grow">Na které místo?</span><span class="pill ${S.coins < p ? 'no' : ''}">${price(p)}</span></div>${places('swap-to', id, it.slot)}`, { label: 'Vyměnit' }); };
+A['swap-to'] = v => { const [id, slot] = v.split(':'), it = St.byId(id), n = it && St.swap(id, slot); if (!n) return toast('Na to je potřeba víc coinů.', { icon: 'coin' }); lootSheet({ name: 'Vyměněno', r: { item: n } }); after(); };
+A.fuse = id => { const it = St.byId(id), a = it ? St.trio(it) : []; if (a.length < 3) return; const p = R.mergePrice(it.rar, St.mergeTier(a)), q = R.RAR[it.rar + 1]; open(`${title('Spojit', 'tři kusy v jeden lepší')}<div class="row trio">${a.map(x => box(x)).join('')}<b>›</b><span class="slot r${it.rar + 1}"><b>?</b></span></div><div class="row"><span class="grow">Na které místo bude ${q.name.toLowerCase()} kus?</span><span class="pill ${S.coins < p ? 'no' : ''}">${price(p)}</span></div>${places('fuse-to', id)}`, { label: 'Spojit' }); };
+A['fuse-to'] = v => { const [id, slot] = v.split(':'), n = St.fuse(id, slot); if (!n) return toast('Na to je potřeba víc coinů.', { icon: 'coin' }); lootSheet({ name: 'Spojeno', r: { item: n }, kind: 1 }); after(); };
+
+// ---------- Odměna: jediné okno pro truhlu, tábor, bosse i podzemí ----------
+export function lootSheet({ name, img, r, text = '', btn = '', bad, kind = 0 }) {
+  if (r?.item) return unbox({ name, r, text, btn, kind }); if (!bad) sfx('chest');
+  open(`<div class="loot"><div class="${bad ? 'pale' : 'rays'}">${img}</div><h2>${name}</h2>${text ? `<p>${text}</p>` : ''}${r ? gains(r) : ''}</div>${btn}<button class="btn ${btn ? 'plain' : 'gold'} wide" data-a="close">${bad ? 'Zavřít' : 'Super'}</button>`, { mid: 1, label: name }); if (r) levelSoon(r);
 }
+/** Truhla s kusem výbavy. Co v ní je, se ukáže, až když se otevře. */
+function unbox({ name, r, text, btn, kind }) {
+  const it = r.item, use = !r.sold && St.usable(it), junk = !r.sold && !use && it.rar < 3 && !St.better(it), close = (t, c) => `<button class="btn ${c} wide" data-a="close">${t}</button>`;
+  const el = open(`<h2 class="center">${name}</h2>${lootView({ look: S.look, gear: S.gear, it, kind, zone: R.topZone(S) })}<div class="loot rvt">${quality(it)}<h3>${esc(it.name)}</h3><div class="chips big">${R.canWear(it, St.level()) ? change(it) : lock(it)}</div>${gains(r)}${text ? `<p>${text}</p>` : ''}${r.sold ? `<p class="muted">Batoh je plný, kus se prodal za ${r.sold}.</p>` : ''}</div>
+  <div class="rvt rvb">${use ? `<button class="btn green wide" data-a="wear:${it.id}">Nasadit</button>${close('Do batohu', 'plain')}` : junk ? `<button class="btn gold wide" data-a="sell:${it.id}"><span>Prodat</span><span class="pr">${price(R.sellPrice(it))}</span></button>${close('Nechat', 'plain')}` : close(r.sold ? 'Super' : 'Do batohu', 'gold')}${btn}</div>`, { mid: 1, label: name });
+  el.classList.add('rv', 'rv' + it.rar); const v = $('x-loot', el); v.addEventListener('pop', () => el.classList.add('shown')); levelSoon(r);
+}
+A.wear = id => {
+  const v = $('.sheet x-loot'), it = St.byId(id); if (!v || !it || !St.equip(id)) return; const rb = $('.sheet .rvb'); v.wear(S.gear); rb.style.minHeight = rb.offsetHeight + 'px'; rb.innerHTML = '<button class="btn gold wide" data-a="close">Super</button>'; if (World.isRunning()) World.refresh();
+  v.addEventListener('worn', () => { after(); setTimeout(() => v.isConnected && A.close(), it.rar > 3 ? 3400 : 1700); });
+};

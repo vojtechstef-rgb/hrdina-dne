@@ -614,6 +614,28 @@ sssk.
 .ssss
 .s.ss
 ...ss`, { s: '#c9c3d4', k: '#8a8498' }, 1],
+  swap: [`
+..b.......
+.bb.......
+bbbbbbbbb.
+.bb......b
+..b......b
+r......r..
+r......rr.
+.rrrrrrrrr
+.......rr.
+.......r..`, { b: '#4fa4f7', r: '#e8455a' }],
+  merge: [`
+....yy....
+...yyyy...
+.yyywwyyy.
+...yyyy...
+....yy....
+....gg....
+.g..gg..g.
+ggg.gg.ggg
+ggg.gg.ggg
+.g..gg..g.`, { y: '#ffc83d', w: '#fff6e0', g: '#8a84b0' }],
   plus: [`
 ..ww..
 ..ww..

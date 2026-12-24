@@ -1,5 +1,5 @@
 // Základní stavebnice rozhraní: listy, hlášky, létající odměny.
-import { ico, iconURL, matIcon } from './sprites.js';
+import { ico, itemIco, iconURL, matIcon } from './sprites.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -26,8 +26,9 @@ let lastTap = 0, waiting = 0; document.addEventListener('pointerdown', () => { l
 export function flush() { clearTimeout(waiting); if (!queue.length) return; waiting = setTimeout(() => { if (!queue.length || sheetOpen() || flow.busy()) return; if (Date.now() - lastTap < 950) return flush(); queue.shift()(); }, 200); }
 
 // ---------- Hlášky ----------
-export function toast(text, { icon, tier, color, btn, act, ms = 2600, html, tag } = {}) {
-  const t = document.createElement('div'), box = $('#toasts'); t.className = btn ? 'toast tap' : 'toast'; t.innerHTML = `${icon ? ico(icon, 2, '', tier) : ''}<span${html ? ' class="gn"' : ''}${color ? ` style="color:${color}"` : ''}>${html || esc(text)}</span>`;
+/** it = kus výbavy, který se má ukázat místo ikony. */
+export function toast(text, { icon, it, color, btn, act, ms = 2600, html, tag } = {}) {
+  const t = document.createElement('div'), box = $('#toasts'); t.className = btn ? 'toast tap' : 'toast'; t.innerHTML = `${it ? itemIco(it, 30) : icon ? ico(icon, 2) : ''}<span${html ? ' class="gn"' : ''}${color ? ` style="color:${color}"` : ''}>${html || esc(text)}</span>`;
   if (tag) { $(`[data-t=${tag}]`, box)?.remove(); t.dataset.t = tag; } if (btn) { const b = document.createElement('button'); b.textContent = btn; b.onclick = () => { t.remove(); act(); }; t.append(b); }
   while (box.children.length > 1) box.firstChild.remove(); box.append(t); setTimeout(() => t.remove(), ms);
 }

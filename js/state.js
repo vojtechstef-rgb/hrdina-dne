@@ -8,13 +8,13 @@ let timer = 0;
 
 export function fresh() {
   return {
-    v: 2, name: '', look: { hair: 0, skin: 0, cloth: 0, long: 0, hat: '' }, created: R.dayKey(), lastDay: R.dayKey(),
+    v: 3, name: '', look: { hair: 0, skin: 0, cloth: 0, long: 0, hat: '' }, created: R.dayKey(), lastDay: R.dayKey(),
     xp: 0, coins: 20, potions: 2, hp: 1, attr: { sil: 0, vit: 0, kaz: 0, mys: 0, srd: 0 },
     habits: [], todos: [], log: {}, streak: 0, best: 0, shields: 1,
-    gear: R.starterGear(), bag: [], mats: Array(9).fill(0), elix: {}, pets: ['egg'], pet: 'egg',
-    world: { zone: -1, x: 0, y: 0, prog: Array(8).fill(0), down: { day: '', list: [] } }, tower: 1,
-    shop: { day: '', items: [], potions: 0 }, ach: {}, friends: [], focus: null,
-    stats: { done: 0, good: 0, perfect: 0, kills: 0, deaths: 0, duels: 0, legend: 0, coins: 0, back: 0, focus: 0, mobs: {} }, set: { sound: 1, music: 0, badge: 0 }, seen: {},
+    gear: R.starterGear(), up: {}, bag: [], mats: Array(9).fill(0), dry: 0, elix: {}, pets: ['egg'], pet: 'egg',
+    world: { zone: -1, x: 0, y: 0, prog: Array(8).fill(0), down: { day: '', list: [], mobs: {} } }, tower: 1,
+    shop: { day: '', items: [], potions: 0, week: '', epic: null }, ach: {}, friends: [], focus: null,
+    stats: { done: 0, good: 0, perfect: 0, kills: 0, deaths: 0, duels: 0, epic: 0, legend: 0, coins: 0, back: 0, focus: 0, mobs: {} }, set: { sound: 1, music: 0, badge: 0, hand: 'l' }, seen: { v3: 1 },
     push: { on: 0, am: 1, pm: 1, amAt: '08:00', pmAt: '20:00', srv: '' },
   };
 }
@@ -34,6 +34,14 @@ function mend() {
   const T = today(), days = Object.keys(S.log).sort();
   for (const h of S.habits) if (!h.created) { h.created = days.find(k => S.log[k].h?.[h.id]) || T; const m = R.medalOf(timesDone(h)); if (m >= 0) h.medal = m; }
   for (const t of S.todos) { if (!t.created) t.created = t.due && t.due < T ? t.due : T; t.done ||= ''; }
+}
+/** Převod z druhé verze: kusy dostanou kvalitu ze šesti stupňů, vylepšení se přesune na místo výbavy a XP mají desetkrát jemnější měřítko. */
+export function migrate2(o) {
+  const d = structuredClone(o), items = [...Object.values(d.gear || {}), ...(d.bag || [])].filter(Boolean); d.v = 3; d.up = {}; d.xp = Math.round((d.xp || 0) * 10); d.shop = { day: '' }; d.seen = { ...d.seen }; delete d.seen.v3;
+  for (const [k, it] of Object.entries(d.gear || {})) if (it?.plus) d.up[k] = Math.ceil(it.plus * 1.8);
+  for (const it of items) { it.rar = Math.min(R.LEGENDARY, (it.rar || 0) + (it.tier ? 1 : 0)); delete it.plus; if (it.slot === 'belt') it.name = it.rar === R.LEGENDARY ? 'Plášť pevné vůle' : R.CAPES[it.tier]; }
+  for (const l of Object.values(d.log || {})) for (const e of Object.values(l.h || {})) if (e.r?.length) e.r[0] *= 10; for (const t of d.todos || []) if (t.r?.length) t.r[0] *= 10; for (const f of d.friends || []) f.atk *= 2;
+  d.stats = { ...d.stats, epic: items.filter(it => it.rar >= R.EPIC).length }; const s = adopt(d); s.seen.v3 = 0; return s;
 }
 /** Převod z první verze hry: návyky, historie a série zůstávají, herní část začíná nanovo. */
 export function migrate(o) {
@@ -56,13 +64,14 @@ export function migrate(o) {
   s.friends = (o.friends || []).map(f => { const q = R.foe(f.level || 1); return { name: f.name, level: f.level || 1, atk: Math.round(q.atk * .8), hp: q.hp, crit: .08, critDmg: 1.75, red: 0, look: f.look || {}, streak: f.streak || 0, gear: {}, weapon: 'stick', pet: 'egg', stage: 0, w: f.w || 0, l: f.l || 0 }; });
   s.focus = null; delete s.seen.move; s.seen.v1 = today; return s;
 }
+const upgradeSave = d => (d.v || 1) < 2 ? migrate(d) : d.v < 3 ? migrate2(d) : adopt(d);
 export async function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch { }
   if (!raw) try { raw = await tx('kv', 'readonly', s => s.get('state')); } catch { }
   let data = null; try { data = raw && JSON.parse(raw); } catch { }
-  if (data?.name && (data.v || 1) < 2) { // původní hra zůstane uložená stranou
-    try { localStorage.setItem(KEY + '-v1', raw); } catch { } tx('kv', 'readwrite', s => s.put(raw, 'state-v1')).catch(() => { }); S = migrate(data); saveNow();
+  if (data?.name && (data.v || 1) < 3) { // původní hra zůstane uložená stranou
+    const old = '-v' + (data.v || 1); try { localStorage.setItem(KEY + old, raw); } catch { } tx('kv', 'readwrite', s => s.put(raw, 'state' + old)).catch(() => { }); S = upgradeSave(data); saveNow();
   } else S = data?.name ? adopt(data) : fresh();
   mend();
   navigator.storage?.persist?.().catch(() => { });
@@ -70,9 +79,9 @@ export async function load() {
 }
 export function saveNow() { clearTimeout(timer); timer = 0; if (!S) return; const raw = JSON.stringify(S); try { localStorage.setItem(KEY, raw); } catch { } tx('kv', 'readwrite', s => s.put(raw, 'state')).catch(() => { }); }
 export function save(quiet) { if (!timer) timer = setTimeout(saveNow, 400); if (!quiet) for (const f of subs) f(); }
-export async function wipe() { clearTimeout(timer); timer = 0; S = null; for (const k of [KEY, KEY + '-v1']) try { localStorage.removeItem(k); } catch { } try { await tx('kv', 'readwrite', s => s.clear()); await tx('photos', 'readwrite', s => s.clear()); } catch { } }
+export async function wipe() { clearTimeout(timer); timer = 0; S = null; for (const k of [KEY, KEY + '-v1', KEY + '-v2']) try { localStorage.removeItem(k); } catch { } try { await tx('kv', 'readwrite', s => s.clear()); await tx('photos', 'readwrite', s => s.clear()); } catch { } }
 export const exportData = () => JSON.stringify({ app: 'hrdina-dne', at: new Date().toISOString(), state: S });
-export function importData(text) { const d = JSON.parse(text); if (d.app !== 'hrdina-dne' || !d.state?.name || !Array.isArray(d.state.habits)) throw new Error('Tohle není záloha Hrdiny dne.'); S = (d.state.v || 1) < 2 ? migrate(d.state) : adopt(d.state); mend(); saveNow(); }
+export function importData(text) { const d = JSON.parse(text); if (d.app !== 'hrdina-dne' || !d.state?.name || !Array.isArray(d.state.habits)) throw new Error('Tohle není záloha Hrdiny dne.'); S = upgradeSave(d.state); mend(); saveNow(); }
 
 // ---------- Úkoly: opakované (habits) i jednorázové (todos) ----------
 export const today = () => R.dayKey();
@@ -123,6 +132,8 @@ export const stats = () => R.heroStats(S, today());
 /** Kolik životů hrdina má. Samy se nedoplňují: jen lektvarem, novou úrovní, ránem nebo výhrou nad denním bossem. */
 export const life = (h = stats()) => ({ hp: R.clamp(Math.ceil(S.hp * h.hp - 1e-6), 1, h.hp), max: h.hp });
 export const drink = () => { if (S.potions < 1 || S.hp >= 1) return 0; const b = S.hp; S.potions--; S.hp = Math.min(1, S.hp + R.POTION_HEAL); save(); return S.hp - b; };
+/** Za kolik milisekund začne nový den a s ním plné životy. */
+export const untilDawn = (t = Date.now()) => { const d = new Date(t), e = new Date(d); e.setHours(R.DAY_START, 0, 0, 0); if (e <= d) e.setDate(e.getDate() + 1); return e - d; };
 /** Hrdina padl: probudí se v městečku s posledním životem. */
 export const fall = () => { S.hp = 1 / stats().hp; S.stats.deaths++; save(1); };
 export function gain({ xp = 0, coins = 0, potions = 0, mat = 0, tier = 1, item = null, heal = 0 }) {
@@ -131,7 +142,7 @@ export function gain({ xp = 0, coins = 0, potions = 0, mat = 0, tier = 1, item =
   return { up, level: level(), sold };
 }
 export const BAG = 24;
-export function addItem(it) { if (it.rar === 4) S.stats.legend++; if (S.bag.length >= BAG) { const p = R.sellPrice(it); S.coins += p; return p; } it.fresh = 1; S.bag.push(it); return 0; }
+export function addItem(it) { if (it.rar >= R.EPIC) S.stats.epic++; if (it.rar === R.LEGENDARY) S.stats.legend++; if (S.bag.length >= BAG) { const p = R.sellPrice(it); S.coins += p; return p; } it.fresh = 1; S.bag.push(it); return 0; }
 
 /** Splní úkol (nebo jednu jeho část). Vrací odměnu. */
 export function tick(t) {
@@ -165,57 +176,79 @@ export function removeTask(t) { if (isTodo(t)) S.todos = S.todos.filter(x => x !
 // ---------- Denní truhla ----------
 export const tierNow = () => R.topZone(S) + 1;
 export const chest = () => ({ open: !!S.log[today()]?.chest, ready: !S.log[today()]?.chest && allDone(), kind: R.chestKind(streakNow()) });
-export function openChest() { const c = chest(); if (!c.ready) return null; dayLog().chest = 1; const out = R.chestLoot({ level: level(), tier: tierNow(), kind: c.kind, luck: stats().luck }), g = gain(out); save(); return { ...out, kind: c.kind, ...g }; }
+export function openChest() { const c = chest(); if (!c.ready) return null; dayLog().chest = 1; const out = R.chestLoot({ level: level(), tier: craftTier(), kind: c.kind, luck: stats().luck, dry: S.dry, gear: S.gear }), g = gain(out); S.dry = out.item.rar >= R.EPIC ? 0 : S.dry + 1; save(); return { ...out, kind: c.kind, ...g }; }
 export const bossOpen = () => todayGood();
 export const bossBeaten = () => S.log[today()]?.boss === 1;
 
 // ---------- Obchody ----------
+const monday = () => R.addDays(today(), -R.dow(today()));
+/** Kupec: každý den čtyři jiné kusy a na celý týden jeden epický ve výloze. */
 export function shop() {
-  if (S.shop.day !== today()) { const r = R.rngFrom(R.hash('s' + today() + S.created)), t = tierNow(), sl = [...R.SLOT_KEYS]; for (let i = sl.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sl[i], sl[j]] = [sl[j], sl[i]]; } S.shop = { day: today(), potions: 0, items: sl.map((slot, i) => R.makeItem(t, { r, slot, rar: Math.min(R.maxRarity(t), i === 0 ? 2 : r() < .5 ? 1 : 0) })).sort((a, b) => better(b) - better(a)).slice(0, 4) }; save(1); }
+  const t = craftTier();
+  if (S.shop.day !== today()) { const r = R.rngFrom(R.hash('s' + today() + S.created)), sl = [...R.SLOT_KEYS]; for (let i = sl.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sl[i], sl[j]] = [sl[j], sl[i]]; } Object.assign(S.shop, { day: today(), potions: 0, items: sl.map((slot, i) => R.makeItem(t, { r, slot, rar: i === 0 ? 3 : r() < .4 ? 2 : 1 })).sort((a, b) => better(b) - better(a) || b.rar - a.rar).slice(0, 4) }); save(1); }
+  if (S.shop.week !== monday()) { const r = R.rngFrom(R.hash('w' + monday() + S.created)); S.shop.week = monday(); S.shop.epic = R.makeItem(t, { r, slot: R.luckySlot(S.gear, R.EPIC, r), rar: R.EPIC }); save(1); }
   return S.shop;
 }
 const pay = c => S.coins >= c && ((S.coins -= c), true);
 export const potionsLeft = () => R.POTIONS_PER_DAY - shop().potions;
-export function buyPotion() { if (potionsLeft() < 1 || S.potions >= R.POTION_MAX || !pay(R.potionPrice(level()))) return false; S.shop.potions++; S.potions++; save(); return true; }
+export const potionCost = () => R.potionPrice(level(), shop().potions);
+export function buyPotion() { if (potionsLeft() < 1 || S.potions >= R.POTION_MAX || !pay(potionCost())) return false; S.shop.potions++; S.potions++; save(); return true; }
 export function buyShield() { if (S.shields >= R.SHIELDS_MAX || !pay(R.shieldPrice(level()))) return false; S.shields++; save(); return true; }
 export function buyElixir(k) { if (S.elix[k] === today() || !pay(R.elixirPrice(level()))) return false; S.elix[k] = today(); save(); return true; }
-export function buyItem(id) { const i = shop().items.findIndex(x => x.id === id); if (i < 0 || S.bag.length >= BAG || !pay(R.offerPrice(S.shop.items[i]))) return null; const it = S.shop.items.splice(i, 1)[0]; addItem(it); save(); return it; }
+export function buyItem(id) { const Q = shop(), it = Q.epic?.id === id ? Q.epic : Q.items.find(x => x.id === id); if (!it || S.bag.length >= BAG || !pay(R.offerPrice(it))) return null; if (it === Q.epic) Q.epic = null; else Q.items.splice(Q.items.indexOf(it), 1); addItem(it); save(); return it; }
 export function buyPet(id) { const p = R.PETS.find(x => x.id === id); if (!p || S.pets.includes(id) || R.topZone(S) < p.zone || !pay(p.cost)) return false; S.pets.push(id); S.pet = id; save(); return true; }
 export const setPet = id => { if (S.pets.includes(id)) { S.pet = id; save(); } };
 
 // ---------- Kovář ----------
-/** Nejlepší materiál, ze kterého může kovář pro hrdinu vyrábět. */
+export const upOf = slot => S.up[slot] || 0;
+export const canUp = slot => !!S.gear[slot] && upOf(slot) < level() && S.coins >= R.upCost(slot, upOf(slot));
+/** Vylepší místo ve výbavě o stupeň. Platí i pro každý další kus, který tam přijde. */
+export function upgrade(slot) { if (!canUp(slot)) return false; S.coins -= R.upCost(slot, upOf(slot)); S.up[slot] = upOf(slot) + 1; save(); return true; }
+/** Nejlepší materiál, ze kterého může kovář pro hrdinu pracovat. */
 export const craftTier = () => { let t = tierNow(); while (t > 1 && R.TIERS[t].lv > level()) t--; return t; };
-export const canCraft = (slot, tier) => { const c = R.craftCost(slot, tier); return S.coins >= c.coins && S.mats[tier] >= c.mat && S.bag.length < BAG; };
-/** Náhled vyrobeného kusu: stejný den vypadá pořád stejně. */
-export const craftItem = (slot, tier) => { const it = R.makeItem(tier, { r: R.rngFrom(R.hash(slot + tier + today())), slot, rar: 0 }); it.id = 'craft'; return it; };
-export function craft(slot, tier) { if (!canCraft(slot, tier)) return null; const c = R.craftCost(slot, tier); S.coins -= c.coins; S.mats[tier] -= c.mat; const it = craftItem(slot, tier); it.id = R.uid(); const old = S.gear[slot]; if (R.canWear(it, level()) && better(it)) { S.gear[slot] = it; if (old) S.bag.push(old); } else S.bag.push(it); save(); return it; }
-export const canUpgrade = it => { const c = R.upgradeCost(it); return it.tier > 0 && (it.plus || 0) < R.MAX_PLUS && S.coins >= c.coins && S.mats[it.tier] >= c.mat; };
-export function upgrade(it) { if (!canUpgrade(it)) return false; const c = R.upgradeCost(it); S.coins -= c.coins; S.mats[it.tier] -= c.mat; it.plus = (it.plus || 0) + 1; if (it.plus >= 5) S.stats.plus5 = 1; if (it.plus >= 10) S.stats.plus10 = 1; save(); return true; }
+/** Co by kovář na tom místě udělal: na prázdné místo vyrobí obyčejný kus, jinak překove ten můj na lepší materiál a kvalita zůstane. */
+export function work(slot) {
+  const t = craftTier(), it = S.gear[slot]; if (it?.rar && it.tier >= t) return null; const cost = R.forgeCost(slot, t);
+  return { make: !it, tier: t, ...cost, item: it ? R.reforged(it, t) : { ...R.makeItem(t, { r: R.rngFrom(R.hash(slot + t + today())), slot, rar: 1 }), id: 'made' }, ok: S.coins >= cost.coins && S.mats[t] >= cost.mat };
+}
+export function forge(slot) { const w = work(slot); if (!w?.ok) return null; S.coins -= w.coins; S.mats[w.tier] -= w.mat; S.gear[slot] = w.item; if (w.make) w.item.id = R.uid(); save(); return w.item; }
+
+// ---------- Výměna: dobrý kus se neztratí, jen se promění ----------
+export const canSwap = it => S.bag.includes(it) && it.rar > 2;
+/** Vzácný a lepší kus z batohu se vymění za stejně dobrý na jiné místo. */
+export function swap(id, slot) { const i = S.bag.findIndex(x => x.id === id), it = S.bag[i]; if (!it || !canSwap(it) || slot === it.slot || !pay(R.swapPrice(it))) return null; return S.bag[i] = { ...R.makeItem(it.tier, { slot, rar: it.rar }), fresh: 1 }; }
+/** Tři stejně dobré kusy z batohu na spojení: ten vybraný a k němu dva nejslabší. */
+export const trio = it => it.rar > 1 && it.rar < R.LEGENDARY && S.bag.includes(it) ? [it, ...S.bag.filter(x => x !== it && x.rar === it.rar).sort((a, b) => usable(a) - usable(b) || a.tier - b.tier).slice(0, 2)] : [];
+export const mergeTier = a => Math.max(...a.map(x => x.tier));
+export function fuse(id, slot) {
+  const it = S.bag.find(x => x.id === id), a = it ? trio(it) : []; if (a.length < 3 || !pay(R.mergePrice(it.rar, mergeTier(a)))) return null; S.bag = S.bag.filter(x => !a.includes(x));
+  const n = R.makeItem(mergeTier(a), { slot, rar: it.rar + 1 }); addItem(n); save(); return n;
+}
 
 // ---------- Batoh ----------
 export const byId = id => S.bag.find(x => x.id === id) || Object.values(S.gear).find(x => x?.id === id);
-export const better = it => R.itemScore(it) > R.itemScore(S.gear[it.slot]) * 1.001;
+export const better = it => R.itemScore(it) > R.itemScore(S.gear[it.slot]) + .01;
 export const usable = it => R.canWear(it, level()) && better(it);
 export function equip(id) { const i = S.bag.findIndex(x => x.id === id); if (i < 0 || !R.canWear(S.bag[i], level())) return false; const it = S.bag.splice(i, 1)[0], old = S.gear[it.slot]; delete it.fresh; S.gear[it.slot] = it; if (old) S.bag.push(old); save(); return true; }
 export function unequip(slot) { if (S.gear[slot] && S.bag.length < BAG) { S.bag.push(S.gear[slot]); S.gear[slot] = null; save(); } }
 export function sell(id) { const i = S.bag.findIndex(x => x.id === id); if (i < 0) return 0; const p = R.sellPrice(S.bag[i]); S.bag.splice(i, 1); S.coins += p; save(); return p; }
+/** Co jde hromadně prodat: slabší kusy, vzácné a lepší nikdy. */
 export const junk = () => S.bag.filter(it => it.rar < 3 && !better(it));
 export function sellJunk() { const j = new Set(junk()), p = [...j].reduce((a, it) => a + R.sellPrice(it), 0); S.bag = S.bag.filter(it => !j.has(it)); S.coins += p; save(); return { p, n: j.size }; }
 export function equipBest() { let n = 0; for (const slot of R.SLOT_KEYS) { const b = S.bag.filter(x => x.slot === slot && usable(x)).sort((a, c) => R.itemScore(c) - R.itemScore(a))[0]; if (b && equip(b.id)) n++; } return n; }
 
 // ---------- Postup světem ----------
-const down = () => { const d = S.world.down; if (d.day !== today()) { d.day = today(); d.list = []; } return d.list; };
-/** Náčelníci a bossové se vracejí až další den. */
-export const isDown = (z, c) => down().includes(`${z}-${c}`);
-/** Porážka náčelníka nebo bosse. Napoprvé otevře další část mapy a dá výbavu. */
+const down = () => { const d = S.world.down; if (d.day !== today()) { d.day = today(); d.list = []; d.mobs = {}; } return d; };
+/** Náčelníci, bossové i obyčejné příšery se vracejí až další den. */
+export const isDown = (z, c) => down().list.includes(`${z}-${c}`);
+export const slain = z => (down().mobs[z] ||= []);
+/** Porážka náčelníka nebo bosse. Napoprvé otevře další část mapy a dá výbavu, z bosse epickou. */
 export function conquer(z, c) {
-  down().push(`${z}-${c}`); const first = S.world.prog[z] === c, Z = R.ZONES[z], boss = c === R.CAMPS, lv = boss ? Z.bossLv : Z.lv[c] + 1, s = R.coinScale(lv); if (first) S.world.prog[z]++;
-  const out = boss ? { xp: first ? R.BOSS.xp : 20, coins: Math.round((first ? 120 : 40) * s), mat: first ? 14 : 8, tier: Z.tier, item: first ? R.makeItem(Z.tier, { rar: Math.min(R.maxRarity(Z.tier), 2 + (z > 1 ? 1 : 0)) }) : null }
-    : { xp: first ? R.CHIEF.first : R.CHIEF.xp, coins: Math.round((first ? 30 : 12) * s), mat: first ? 6 : 4, tier: Z.tier, item: first ? R.makeItem(Z.tier, { slot: Z.loot[c], rar: 1 }) : null };
-  S.stats.kills++; const g = gain(out); save(1); return { ...out, first, ...g };
+  down().list.push(`${z}-${c}`); const first = S.world.prog[z] === c, Z = R.ZONES[z], boss = c === R.CAMPS, K = boss ? R.BOSS : R.CHIEF, s = R.coinScale(boss ? Z.bossLv : Z.lv[c] + 1); if (first) S.world.prog[z]++;
+  const item = !first ? null : boss ? R.makeItem(Z.tier, { slot: R.luckySlot(S.gear, R.EPIC), rar: R.EPIC }) : R.makeItem(Z.tier, { slot: Z.loot[c], rar: c > 3 ? 3 : 2 });
+  const out = { xp: first ? K.first : K.xp, coins: Math.round((first ? K.prize : K.coins) * s), mat: boss ? first ? 14 : 8 : first ? 8 : 4, tier: Z.tier, item }; S.stats.kills++; const g = gain(out); save(1); return { ...out, first, ...g };
 }
-export function towerWin() { const f = S.tower++, w = R.towerReward(f), out = { ...w, item: w.item ? R.makeItem(w.tier, { luck: stats().luck + (f % 10 === 0 ? 4 : 1) }) : null }, g = gain(out); save(); return { ...out, ...g }; }
+export function towerWin() { const f = S.tower++, w = R.towerReward(f), out = { ...w, item: w.item ? R.makeItem(w.tier, { rar: R.chestRarity(f % 10 ? 0 : 1, { luck: stats().luck }) }) : null }, g = gain(out); save(); return { ...out, ...g }; }
 export function dailyWin() { dayLog().boss = 1; const out = { ...R.dailyReward(level()), tier: tierNow() }, g = gain(out); save(); return { ...out, ...g }; }
 
 // ---------- Úspěchy a ozdoby ----------
@@ -226,4 +259,4 @@ export function newBuilds() { const n = R.VILLAGE.filter(b => S.stats.done >= b.
 export function newHats() { const got = S.seen.hats ||= []; const out = R.HATS.filter(h => !got.includes(h.id) && h.f(S)); if (out.length) { got.push(...out.map(h => h.id)); save(1); } return out; }
 export const xmas = (d = new Date()) => (d.getMonth() === 11 && d.getDate() >= 18) || (d.getMonth() === 0 && d.getDate() <= 6);
 export const giftReady = (d = new Date()) => d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 31 && !S.seen['gift' + d.getFullYear()];
-export function openGift() { if (!giftReady()) return null; S.seen['gift' + new Date().getFullYear()] = 1; const it = R.makeItem(tierNow(), { slot: 'amulet', rar: 2 }); it.name = 'Vánoční hvězda'; const out = { coins: 60, potions: 3, item: it }, g = gain(out); save(); return { ...out, ...g }; }
+export function openGift() { if (!giftReady()) return null; S.seen['gift' + new Date().getFullYear()] = 1; const it = R.makeItem(craftTier(), { slot: 'amulet', rar: 3 }); it.name = 'Vánoční hvězda'; const out = { coins: 60, potions: 3, item: it }, g = gain(out); save(); return { ...out, ...g }; }

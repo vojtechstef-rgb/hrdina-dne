@@ -4,7 +4,7 @@ import * as M from './map.js';
 import * as Sp from './sprites.js';
 import * as P from './props.js';
 import * as Ho from './houses.js';
-import { cv, draw, flip, tint, mix, dark } from './pixel.js';
+import { cv, draw, flip, tint, mix, dark, glow } from './pixel.js';
 const { TS } = M, TAU = Math.PI * 2, INK = '#2b1b2e';
 let cvs = null, g = null, wide = 190, S2 = 4, vw = 0, vh = 0, ox = 0, oy = 0, D = 1, hudPx = 60, slow = .016, since = 0, quality = 2, lc = null, lg = null, time = 0, day = 1, dayT = -99;
 const cam = { x: 0, y: 0 };
@@ -37,9 +37,7 @@ function tufts(z, L) {
   return tuftArt[z] ||= [0, 1].map(reed => [-2, -1, 0, 1, 2].map(q => { const h = reed ? 17 : 8, c = cv(13, h + 1), x = c.getContext('2d'), px = (col, a, b, w = 1, k = 1) => { x.fillStyle = col; x.fillRect(Math.round(a), Math.round(b), w, k); }; for (const [i, len] of reed ? [[3, 11], [6, 15], [9, 12]] : [[2, 4], [4, 6], [6, 7], [8, 5], [10, 4]]) for (let y = 0; y < len; y++) { const s = q * (y / len) ** 1.6 * (reed ? 2 : 1.5); px(y > len * .6 ? L.tuft[1] : y < 2 ? dark(L.tuft[0], .85) : L.tuft[0], i + s, h - y); if (reed && y > len - 5 && y < len - 1) px('#8a5a34', i + s, h - y, 2, 1); } return c; }));
 }
 // ---------- Světlo ----------
-const glows = {};
-/** Měkká kulatá záře dané barvy. */
-export function glow(col) { const k = col.join(); return glows[k] ||= (() => { const c = cv(64, 64), x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 0, 32, 32, 32), a = v => `rgba(${k},${v})`; for (const [s, v] of [[0, 1], [.2, .82], [.45, .42], [.7, .14], [1, 0]]) q.addColorStop(s, a(v)); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return c; })(); }
+export { glow };
 let vig = null;
 const vignette = () => vig ||= (() => { const c = cv(96, 160), x = c.getContext('2d'); x.scale(1, 160 / 96); const q = x.createRadialGradient(48, 48, 26, 48, 48, 66); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = q; x.fillRect(0, 0, 96, 96); return c; })();
 let cloud = null;
@@ -63,9 +61,9 @@ const rect = (col, x, y, a, b) => { g.fillStyle = col; g.fillRect(X(x), Y(y), Ma
 const oval = (x, y, a, b) => { g.beginPath(); g.ellipse((x - ox) * S2, (y - oy) * S2, a * S2, b * S2, 0, 0, TAU); };
 const seen = (x, y, m = 24) => x > ox - m && x < ox + vw + m && y > oy - m && y < oy + vh + m + 24;
 /** Stín postavy: ovál pod nohama a šikmá silueta na stejnou stranu, kam padají stíny stromů. */
-function shade(c, x, y, k, a = .26) {
-  g.fillStyle = `rgba(28,18,48,${a})`; oval(x, y - .5, c.width * k * .3, c.width * k * .11); g.fill(); if (!quality) return; const s = S2 * k;
-  g.save(); g.globalAlpha = a * .8; g.setTransform(s, 0, -.62 * s, -.34 * s, (x - ox) * S2, (y - 1 - oy) * S2); g.drawImage(c, -c.width / 2, -c.height + 1); g.restore();
+function shade(c, x, y, k, a = .26, r = c.width * k * .3, ax = c.width / 2, ay = c.height - 1) {
+  g.fillStyle = `rgba(28,18,48,${a})`; oval(x, y - .5, r, r * .37); g.fill(); if (!quality) return; const s = S2 * k;
+  g.save(); g.globalAlpha = a * .8; g.setTransform(s, 0, -.62 * s, -.34 * s, (x - ox) * S2, (y - 1 - oy) * S2); g.drawImage(c, -ax, -ay); g.restore();
 }
 // Nápisy se kreslí jednou a pak se jen přikládají.
 const notes = new Map(); document.fonts?.ready.then(() => notes.clear());
@@ -86,19 +84,26 @@ function drawMob(w, m) {
   const dg = R.danger(m.lv, w.stats.level), top = y - 5; if (m.k > 1) { label(m.boss ? '' : m.name, m.x, top - 5, '#ffe27a', 8); label(`${m.lv}`, m.x, top + 3, LEVEL[dg], 8); return; }
   if (m.hp < m.max) { rect(INK, m.x - 9, top, 18, 4); rect('#5a2a3a', m.x - 8, top + 1, 16, 2); rect(dg ? '#f05444' : '#b8b2c6', m.x - 8, top + 1, 16 * Math.max(0, m.hp / m.max), 2); label(`${m.lv}`, m.x - 14, top + 4, LEVEL[dg], 8); } else label(`${m.lv}`, m.x, top + 4, LEVEL[dg], 8, R.clamp(((dg > 1 ? 130 : 74) - far) / 14, 0, 1));
 }
+const STEP = ['a', 'i', 'b', 'i'], gait = u => u.moving ? STEP[Math.floor(u.walk) % 4] : 'i', wave = u => Math.floor(time * (u.moving ? 7 : 2.4)) % 4;
+/** Stín postavy s výbavou. */
+const cast = (f, x, y, a) => shade(f.shade, x, y, 1, a, 6.5, 24, 44);
 function drawHero(w) {
-  const h = w.hero, HS = w.sprite; if (h.dead) { const c = HS.ri, q = Math.min(1, (1.8 - h.dead) * 4); g.save(); g.translate((h.x - ox) * S2, (h.y - 3 - oy) * S2); g.rotate(-Math.PI / 2 * q); g.drawImage(c, -c.width / 2 * S2, -(c.height - 4) * S2, c.width * S2, c.height * S2); g.restore(); return; }
-  const f = h.moving ? ['a', 'i', 'b', 'i'][Math.floor(h.walk) % 4] : 'i', k = h.dir + f, c = (h.hurt > 0 ? HS.hit : HS)[k], hop = h.moving && f !== 'i' ? 1 : 0, breath = !h.moving && Math.sin(time * 2.6) > .3 ? 1 : 0, wp = w.weapon, sw = h.swing > 0 || h.spin > 0;
-  for (const q of w.ghosts) { g.globalAlpha = q.t * 1.6; img(tintOf(HS, q.k), q.x - c.width / 2, q.y - c.height + 1); } g.globalAlpha = 1; shade(HS.shade[k], h.x, h.y, 1);
-  if (h.rage > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .5 + Math.sin(time * 14) * .12; g.drawImage(glow([255, 110, 40]), X(h.x - 22), Y(h.y - 30), 44 * S2, 44 * S2); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
-  const swing = () => { const p = 1 - h.swing / .2, a = h.spin > 0 ? h.spin * 32 : h.ang - w.hold.arc * 1.15 + p * w.hold.arc * 2.3; g.save(); g.translate((h.x - ox) * S2, (h.y - 7 - oy) * S2); g.rotate(a + Math.PI / 4); g.drawImage(wp, 2 * S2, -(2 + wp.height) * S2, wp.width * S2, wp.height * S2); g.restore(); }, back = () => { const v = h.dir === 'l' ? wp : flipOf(wp); img(v, h.x - v.width / 2 + (h.dir === 'l' ? 3 : h.dir === 'r' ? -3 : 0), h.y - 19 - hop); };
-  if (h.inv > .5 && h.inv < 1.3 && Math.sin(time * 30) > 0) g.globalAlpha = .5; if (sw ? h.dir === 'u' : h.dir !== 'u') sw ? swing() : back(); { const y = h.y - c.height + 1 - hop; if (breath) { g.drawImage(c, 0, 0, c.width, 11, X(h.x - c.width / 2), Y(y + 1) - Math.round(S2 * .5), c.width * S2, 11 * S2); g.drawImage(c, 0, 10, c.width, c.height - 10, X(h.x - c.width / 2), Y(y + 10), c.width * S2, (c.height - 10) * S2); } else img(c, h.x - c.width / 2, y); } if (sw ? h.dir !== 'u' : h.dir === 'u') sw ? swing() : back(); g.globalAlpha = 1;
-  if (sw) { const p = 1 - h.swing / .2, col = Sp.MATERIAL[w.weaponTier ?? 0][0]; g.lineCap = 'round'; for (const [lw, al, q] of [[4, .28, 19], [2, .85, 20]]) { g.strokeStyle = h.spin > 0 ? '#ffe27a' : col; g.globalAlpha = al; g.lineWidth = lw * S2; g.beginPath(); if (h.spin > 0) g.arc((h.x - ox) * S2, (h.y - 7 - oy) * S2, (24 + (.4 - h.spin) * 50) * S2, 0, TAU); else g.arc((h.x - ox) * S2, (h.y - 7 - oy) * S2, q * S2, h.ang - w.hold.arc + Math.max(0, p - .5) * w.hold.arc * 1.6, h.ang - w.hold.arc + p * w.hold.arc * 2); g.stroke(); } g.globalAlpha = 1; }
+  const h = w.hero, H = w.fig, x = Math.round((h.x - ox) * S2), y = Math.round((h.y - oy) * S2);
+  if (h.dead) { const c = H.at('ri0').c, q = Math.min(1, (1.8 - h.dead) * 4); g.save(); g.translate(x, y - 3 * S2); g.rotate(-Math.PI / 2 * q); g.drawImage(c, -24 * S2, -40 * S2, 48 * S2, 48 * S2); g.restore(); return; }
+  const f = gait(h), key = h.dir + f + wave(h), hop = h.moving && f !== 'i' ? 1 : 0, sw = h.swing > 0 || h.spin > 0, turn = sw ? h.spin > 0 ? h.spin * 32 : h.ang - w.hold.arc * 1.15 + (1 - h.swing / .2) * w.hold.arc * 2.3 : null; w.pose = { key, x, y, hop, breath: !h.moving && Math.sin(time * 2.6) > .3 ? 1 : 0, sw };
+  for (const q of w.ghosts) { g.globalAlpha = q.t * 1.6; img(H.at(q.k).ghost, q.x - 24, q.y - 44); } g.globalAlpha = 1; cast(H.at(key), h.x, h.y);
+  if (h.rage > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .5 + Math.sin(time * 14) * .12; g.drawImage(glow([255, 110, 40]), X(h.x - 26), Y(h.y - 37), 52 * S2, 52 * S2); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+  if (sw && h.dir === 'u') slash(w); Sp.paint(g, H, key, x, y, S2, { t: time, hop, breath: w.pose.breath, hit: h.hurt > 0, turn, low: !quality, alpha: h.inv > .5 && h.inv < 1.3 && Math.sin(time * 30) > 0 ? .5 : 1 }); if (sw && h.dir !== 'u') slash(w);
 }
-const ghosts = new WeakMap(), flips = new WeakMap();
-const tintOf = (HS, k) => { let q = ghosts.get(HS); if (!q) ghosts.set(HS, q = {}); return q[k] ||= tint(HS[k], '#8fd8ff', .8); }, flipOf = c => { if (!flips.has(c)) flips.set(c, flip(c)); return flips.get(c); };
+/** Stopa po máchnutí: srpek, u epických a legendárních zbraní barevný a s jiskrami. */
+function slash(w) {
+  const h = w.hero, W = w.fig.wp, p = 1 - h.swing / .2, spin = h.spin > 0, r = (13 + W.len * .62) * S2, tone = W.rar > 2 ? Sp.TRIM[W.rar] : [Sp.MATERIAL[W.tier][0], Sp.MATERIAL[W.tier][1]]; g.save(); g.translate((h.x - ox) * S2, (h.y - 9 - oy) * S2);
+  if (spin) { const q = (.4 - h.spin) * 50; g.lineWidth = 3 * S2; for (const [c, a, o] of [[tone[1], .5, 0], [tone[0], .9, 3]]) { g.strokeStyle = c; g.globalAlpha = a; g.beginPath(); g.arc(0, 0, r + (q - o) * S2, 0, TAU); g.stroke(); } g.restore(); g.globalAlpha = 1; return; }
+  const a0 = h.ang - w.hold.arc + Math.max(0, p - .5) * w.hold.arc * 1.6, a1 = h.ang - w.hold.arc + p * w.hold.arc * 2, crescent = (R2, d, c, a) => { g.fillStyle = c; g.globalAlpha = a; g.beginPath(); g.arc(0, 0, R2, a0, a1); const m = (a0 + a1) / 2; g.arc(-Math.cos(m) * d, -Math.sin(m) * d, R2 - d * .35, a1, a0, true); g.fill(); };
+  if (a1 > a0 + .05) { crescent(r, 7 * S2, tone[1], .55); crescent(r - S2 * .5, 4 * S2, tone[0], .9); crescent(r - S2, 1.8 * S2, '#ffffff', .95); if (W.rar > 3 && quality) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55 * (1 - p); const q = 13 * S2; g.drawImage(glow(Sp.AURA[W.rar]), Math.cos(a1) * r - q, Math.sin(a1) * r - q, q * 2, q * 2); } } g.restore(); g.globalAlpha = 1;
+}
 function drawPet(w) { const p = w.pet, c = p.face < 0 ? p.sp.l : p.sp.c, b = p.awake && p.go ? Math.abs(Math.sin(p.hop)) * 3 : 0, lx = p.lunge ? p.face * 4 : 0; shade(p.sp.shade, p.x, p.y, 1, .22); img(c, p.x - c.width / 2 + lx, p.y - c.height - b + 1); }
-function drawFolk(f) { const k = f.dir + (f.moving ? ['a', 'i', 'b', 'i'][Math.floor(f.walk) % 4] : 'i'), c = f.sp[k]; shade(f.sp.shade[k], f.x, f.y, 1); img(c, f.x - c.width / 2, f.y - c.height + 1 - (f.stay && Math.sin(time * 2 + f.x) > .4 ? .5 : 0)); }
+function drawFolk(f) { const q = f.fig.at(f.dir + gait(f) + '0'); cast(q, f.x, f.y); img(q.c, f.x - 24, f.y - 44 - (f.stay && Math.sin(time * 2 + f.x) > .4 ? .5 : 0)); }
 
 // ---------- Vzduch: listí, sníh, jiskry, světlušky ----------
 let airZ = null, air = [], moths = null, vis = [], spawn = 0;
@@ -122,12 +127,13 @@ function ambient(w) { const a = w.map.L.amb, z = w.zone; if (!a) return sky(day)
 function lights(w) {
   const am = ambient(w), dim = 1 - (am[0] + am[1] + am[2]) / 765; if (dim < .02) return; const m = w.map, h = w.hero, x = lg; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.fillStyle = `rgb(${am.map(Math.round)})`; x.fillRect(0, 0, lc.width, lc.height); x.globalCompositeOperation = 'lighten'; const halo = [];
   const lamp = (px, py, r, col, k, f) => { if (px < ox - r || px > ox + vw + r || py < oy - r || py > oy + vh + r) return; const q = f ? 1 + Math.sin(time * 9 + px) * .04 + Math.sin(time * 23 + py) * .03 : 1, R2 = r * q; x.globalAlpha = Math.min(1, k * (.5 + dim)); x.drawImage(glow(col), (px - ox - R2) / 3, (py - oy - R2) / 3, R2 * 2 / 3, R2 * 2 / 3); if (r < 60 || f) halo.push([px, py, R2 * .5, col, k * dim * (f ? .42 : .2)]); };
-  for (const l of m.lights) lamp(l.x, l.y, l.r, l.col, l.k, l.f); if (!h.dead) lamp(h.x, h.y - 8, w.zone < 0 ? 52 : 104, [255, 228, 186], .8); for (const [a, b] of w.zone < 0 ? [] : fires(w)) lamp(a, b - 8, 84, [255, 180, 90], 1, 1);
+  for (const l of m.lights) lamp(l.x, l.y, l.r, l.col, l.k, l.f); if (!h.dead) lamp(h.x, h.y - 8, w.zone < 0 ? 52 : 104, [255, 228, 186], .8); const fx = w.fig.fx, au = fx.light || fx.body || (w.fig.wp.rar > 3 ? w.fig.wp.rar : 0); if (au && !h.dead) lamp(h.x, h.y - 11, fx.light ? 46 : 32, Sp.AURA[au], .85, 1); for (const q of w.steps) lamp(q.x, q.y, 9, Sp.AURA[q.r], q.t * .7); for (const [a, b] of w.zone < 0 ? [] : fires(w)) lamp(a, b - 8, 84, [255, 180, 90], 1, 1);
   for (const q of m.gates) for (const [a, b] of q.posts) lamp(a, b - 16, 44, [255, 180, 90], .9, 1); for (const q of w.act) if (q.glow) lamp(q.x, q.y - 8, 30, R.hash(q.glow) ? hexRGB(q.glow) : DAY, .8); for (const s of w.shots) lamp(s.x, s.y, 20, hexRGB(s.col), .9); if (h.rage > 0) lamp(h.x, h.y - 8, 50, [255, 120, 50], .9, 1); if (w.pet?.sp && w.pet.awake && w.fiery) lamp(w.pet.x, w.pet.y - 6, 30, [255, 170, 80], .8, 1); for (const d of w.drops) if (d.type === 'item') lamp(d.x, d.y - 8, 30, hexRGB(R.RAR[d.it.rar].color), .9);
   g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'multiply'; g.drawImage(lc, 0, 0, lc.width * 3 * S2, lc.height * 3 * S2); if (quality) { g.globalCompositeOperation = 'lighter'; for (const [a, b, r, col, k] of halo) { g.globalAlpha = Math.min(.6, k); g.drawImage(glow(col), (a - ox - r) * S2, (b - oy - r) * S2, r * 2 * S2, r * 2 * S2); } } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = false; embers(w);
 }
 /** Oheň svítí i ve tmě: plameny se po setmění dokreslí ještě jednou v plné barvě. */
 function embers(w) {
+  const h0 = w.hero, q0 = w.pose; if (!h0.dead && q0 && !q0.sw && !w.hid) Sp.paintLit(g, w.fig, q0.key, q0.x, q0.y, S2, { t: time, hop: q0.hop, breath: q0.breath });
   const A = need(), h = w.hero, hidden = (x, y) => [h, w.pet, ...w.act].some(q => q.y > y && q.y < y + 22 && Math.abs(q.x - x) < 14), flame = (f, x, y) => { if (seen(x, y) && !hidden(x, y)) img(f[Math.floor(time * 10 + x) % 6], x - f[0].width / 2, y); };
   for (const [x, y] of fires(w)) flame(A.fires.big, x, y - A.fires.big[0].height - 1); for (const q of w.map.gates) for (const [x, y] of q.posts) flame(A.fires.small, x, y - A.torch.height - A.fires.small[0].height + 5); for (const [x, y] of w.map.torches || []) flame(A.fires.small, x, y - A.torch.height - A.fires.small[0].height + 5); for (const [x, y, k] of w.map.fires || []) { const f = A.fires[k > .9 ? 'mid' : 'small']; flame(f, x, y - f[0].height + 1); }
 }
@@ -137,13 +143,13 @@ const rgbs = {}, hexRGB = c => rgbs[c] ||= [1, 3, 5].map(i => parseInt(c.slice(i
 const L = []; let n = 0; const put = (y, k, a, b) => { const e = L[n] ||= {}; e.y = y; e.k = k; e.a = a; e.b = b; n++; };
 const from = (list, y, f) => { let a = 0, b = list.length; while (a < b) { const c = (a + b) >> 1; f(list[c]) < y ? a = c + 1 : b = c; } return a; };
 function gather(w) {
-  const m = w.map, h = w.hero, A = need(); n = 0;
-  for (let i = from(m.props, oy - 2, p => p.y); i < m.props.length && m.props[i].y < oy + vh + 100; i++) { const p = m.props[i], c = p.c, a = c.width / 2; if (p.x + a < ox || p.x - a > ox + vw || p.y - c.height > oy + vh) continue; const hide = p.tall && p.y > h.y + 1 && p.y - c.height * .9 < h.y - 4 && Math.abs(p.x - h.x) < a * .85; p.a = (p.a ?? 1) + ((hide ? .4 : 1) - (p.a ?? 1)) * .18; put(p.y, 0, p); }
+  const m = w.map, h = w.hero, A = need(); n = 0; w.hid = false;
+  for (let i = from(m.props, oy - 2, p => p.y); i < m.props.length && m.props[i].y < oy + vh + 100; i++) { const p = m.props[i], c = p.c, a = c.width / 2; if (p.x + a < ox || p.x - a > ox + vw || p.y - c.height > oy + vh) continue; const hide = p.tall && p.y > h.y + 1 && p.y - c.height * .9 < h.y - 4 && Math.abs(p.x - h.x) < a * .85; if (hide) w.hid = true; p.a = (p.a ?? 1) + ((hide ? .4 : 1) - (p.a ?? 1)) * .18; put(p.y, 0, p); }
   if (quality) for (let i = from(m.tufts, oy, t => t[1]); i < m.tufts.length && m.tufts[i][1] < oy + vh + 16; i++) if (m.tufts[i][0] > ox - 8 && m.tufts[i][0] < ox + vw + 8) put(m.tufts[i][1], 1, m.tufts[i]);
   for (const q of m.gates) { if (!seen(q.X, q.Y, 50)) continue; if (!q.open || q.sink > 0 && q.sink < 1) q.stakes.forEach(([x, y], i) => put(y, 2, [x, y, i], q.sink || 0)); for (const p of q.posts) put(p[1], 3, p); } if (m.torches) for (const t of m.torches) if (seen(...t)) put(t[1] + 1, 3, t);
   const prog = R.clamp(w.prog ?? 0, 0, 7); for (const c of m.camps) if (seen(c.X, c.Y, 60)) { put(c.fire[1] + 2, 4, c.fire); put(c.flag[1], 5, c.flag, prog > c.c ? A.flags[c.c] ||= P.banner(c.c + 1, w.flag || '#3b8fe8') : A.foeFlag[c.c]); }
   for (const f of m.fires || []) if (seen(f[0], f[1])) put(f[3] + .5, 6, f); if (w.zone < 0) { put(m.bonfire[1] + 2, 4, m.bonfire); if (m.tree) put(m.tree[1], 7, m.tree); if (m.blades) put(m.blades[2] + 1, 8, m.blades); if (m.clock) put(m.clock[2] + 1, 9, m.clock); for (const b of m.bunting || []) put(b[1] - 8, 10, b); for (const f of w.folk) if (seen(f.x, f.y)) put(f.y, 11, f); for (const p of w.pen) put(p.y, 12, p); for (const p of w.hens) put(p.y, 13, p); }
-  for (const q of w.mobs) if ((!q.dead || q.dead < 1) && seen(q.x, q.y, 40)) put(q.y, 14, q); put(h.y, 15); put(w.pet.y - .1, 16); for (const d of w.drops) put(d.y, 17, d); for (const b of w.birds) if (!b.fly) put(b.y, 18, b);
+  for (const q of w.steps) if (seen(q.x, q.y)) put(q.y - 3, 19, q); for (const q of w.mobs) if ((!q.dead || q.dead < 1) && seen(q.x, q.y, 40)) put(q.y, 14, q); put(h.y, 15); put(w.pet.y - .1, 16); for (const d of w.drops) put(d.y, 17, d); for (const b of w.birds) if (!b.fly) put(b.y, 18, b);
   const list = L.slice(0, n).sort((a, b) => a.y - b.y); for (const e of list) paintOne(w, e, A);
 }
 function paintOne(w, e, A) {
@@ -163,10 +169,13 @@ function paintOne(w, e, A) {
     case 12: { const c = a.face < 0 ? a.sp.l : a.sp.c, b = a.go != null ? Math.abs(Math.sin(a.hop || 0)) * 2 : 0; shade(a.sp.shade, a.x, a.y, 1, .2); img(c, a.x - c.width / 2, a.y - c.height - b + 1); break; }
     case 13: { const c = A.hens[a.hen][a.face < 0 ? 'l' : 'c'], b = a.go != null ? Math.abs(Math.sin(a.hop || 0)) : Math.sin(time * 5 + a.hen * 2) > .6 ? -1 : 0; g.fillStyle = 'rgba(28,18,48,.22)'; oval(a.x, a.y, 4, 1.5); g.fill(); img(c, a.x - 5, a.y - c.height - b + 1); break; }
     case 14: drawMob(w, a); break; case 15: drawHero(w); break; case 16: drawPet(w); break;
-    case 17: { const it = a.type === 'item', c = Sp.iconCanvas(it ? a.it.icon : a.type === 'mat' ? Sp.matIcon(a.tier) : 'coin', it ? a.it.tier : undefined), k = it ? 1 : .67; if (it) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .5; rect(R.RAR[a.it.rar].color, a.x - 2, a.y - 40, 4, 38); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } g.fillStyle = 'rgba(28,18,48,.25)'; oval(a.x, a.y, 4, 1.6); g.fill(); g.drawImage(c, X(a.x - c.width * k / 2), Y(a.y - c.height * k - a.z), c.width * k * S2, c.height * k * S2); break; }
+    case 17: { const it = a.type === 'item', c = it ? Sp.itemCanvas(a.it) : Sp.iconCanvas(a.type === 'mat' ? Sp.matIcon(a.tier) : 'coin'), k = it ? .8 : .67; if (it) beam(a.x, a.y, a.it.rar); g.fillStyle = 'rgba(28,18,48,.25)'; oval(a.x, a.y, 4, 1.6); g.fill(); g.drawImage(c, X(a.x - c.width * k / 2), Y(a.y - c.height * k - a.z), c.width * k * S2, c.height * k * S2); break; }
+    case 19: { const [c, d] = Sp.TRIM[a.r], q = a.t; g.globalAlpha = Math.min(1, q * 1.3); rect(d, a.x - 2, a.y - 1, 4, 2); rect(c, a.x - 1, a.y - 1, 2, 1); if (q < .7) rect(c, a.x - 1 + Math.sin(a.x) * 2, a.y - 2 - (1 - q) * 9, 1, 1); g.globalAlpha = 1; break; }
     case 18: { const c = A.birds[a.c][(Math.sin(a.t * 6) > .3 ? 'e' : 'p') + (a.face > 0 ? 'r' : '')]; img(c, a.x - 3, a.y - 6); break; }
   }
 }
+/** Sloup světla nad kořistí: čím lepší kvalita, tím vyšší a sytější. */
+function beam(x, y, r) { const c = R.RAR[r].color, h = [0, 14, 26, 44, 74, 110][r], w = 2 + r; if (!h) return; g.globalCompositeOperation = 'lighter'; for (const [k, a] of [[1, .18], [.55, .3], [.22, .6]]) for (let i = 0; i < 6; i++) { g.globalAlpha = a * (1 - i / 6) * (.85 + Math.sin(time * 5) * .15); rect(c, x - w * k, y - h * (i + 1) / 6, w * 2 * k, h / 6); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
 export function render(w, raw = 0) {
   if (!cvs?.width || !w.map?.ground) return; time = w.time; watch(raw); if (time - dayT > 20 || time < dayT) { dayT = time; day = daylight(); } const h = w.hero, m = w.map, look = w.look && w.look.t > .3 ? w.look : null, tx = look ? look.x : h.x + (h.moving ? Math.cos(Math.atan2(h.y - cam.y, h.x - cam.x)) * 0 : 0), ty = look ? look.y : h.y - 6, e = look ? .07 : Math.min(1, .16 * Math.max(1, raw * 60)); cam.x += (tx - cam.x) * e; cam.y += (ty - cam.y) * e;
   const MW = m.W * TS, MH = m.H * TS; ox = MW < vw ? (MW - vw) / 2 : R.clamp(cam.x - vw / 2, 0, MW - vw); oy = MH < vh ? (MH - vh) / 2 : R.clamp(cam.y - vh / 2, 0, MH - vh); if (w.shake) { ox += (Math.random() - .5) * w.shake; oy += (Math.random() - .5) * w.shake; } ox = Math.round(ox * S2) / S2; oy = Math.round(oy * S2) / S2;
@@ -187,7 +196,7 @@ function front(w) { for (const s of w.shots) { const a = Math.atan2(s.vy, s.vx);
 /** Čísla, nápisy, šipka k cíli a ukazatel životů bosse. */
 function overlay(w, look) {
   const h = w.hero, m = w.map, dark = m.L.amb || day < .5; if (dark && quality) { g.globalAlpha = .42; g.imageSmoothingEnabled = true; g.drawImage(vignette(), 0, 0, cvs.width, cvs.height); g.imageSmoothingEnabled = false; g.globalAlpha = 1; }
-  if (w.zone < 0) { for (const p of m.places) if (seen(p.x, p.y - 40, 40)) label(p.label, p.x, p.y + 17, w.near === p ? '#ffd23e' : '#fff6e0', 9); } else if (seen(...m.door)) label('Městečko', m.door[0], m.door[1] - 18, '#ffe27a', 9);
+  if (w.zone < 0) { for (const p of m.places) if (seen(p.x, p.y - 40, 40)) label(p.label, p.x, p.y + 17, w.near === p ? '#ffd23e' : '#fff6e0', 9); } else if (seen(...m.door)) label('Městečko', m.door[0], Math.max(m.door[1] - 18, oy + hudPx * D / S2 + 33), '#ffe27a', 9);
   if (w.arrow != null && !look && !h.dead && !w.foe && !w.fade) { const r = 25 + Math.sin(time * 5) * 2; g.save(); g.translate((h.x + Math.cos(w.arrow) * r - ox) * S2, (h.y - 7 + Math.sin(w.arrow) * r - oy) * S2); g.rotate(w.arrow); const c = need().arrow; g.drawImage(c, -c.width / 2 * S2, -c.height / 2 * S2, c.width * S2, c.height * S2); g.restore(); }
   if (w.goalAt && w.zone >= 0 && seen(...w.goalAt, 0) && !w.foe) { const b = w.mobs.find(q => !q.dead && (q.chief || q.boss) && q.c === w.goal?.c); if (b) { const c = need().down; img(c, b.x - c.width / 2, b.y - Sp.MOB[b.id].h * b.k - 27 + Math.sin(time * 4) * 2); } }
   for (const t of w.texts) label(t.s, t.x, t.y - (1 - (1 - t.t) ** 2) * 18, t.col, t.big === 2 ? 14 : t.big ? 13 : 9, t.t > .6 ? (.9 - t.t) / .3 : 1);

@@ -55,8 +55,12 @@ function finish(t, r, el, wasGood) {
 A.tick = (id, el) => { const t = St.findTask(id); if (!t) return; haptic(); if (St.isDone(t)) return ask('Vrátit zpět?', 'Odměna se odečte.', 'Vrátit', () => { St.untick(t); sfx('undo'); }); const g = St.todayGood(), r = St.tick(t); if (r) finish(t, r, el, g); };
 A.minus = id => { const t = St.findTask(id); if (t) St.untick(t); closeSheet(); after(); };
 const medal = (t, m) => { sfx('win'); open(`<div class="loot"><div class="rays">${ico('medal' + m, 9)}</div><h2>${R.MEDALS[m][1]}</h2><p>${esc(t.name)}, ${R.MEDALS[m][0]}×</p></div><button class="btn gold wide" data-a="close">Super</button>`, { mid: 1, label: 'Medaile' }); };
-A.chest = () => { haptic(); const c = St.chest(), r = St.openChest(); if (r) { lootSheet({ name: R.CHEST[r.kind].name, img: ico('open', 7), r }); after(); } else toast(c.open ? 'Další truhla zítra.' : 'Otevře se, až bude všechno hotové.', { icon: R.CHEST[c.kind].icon }); };
-A.gift = () => { const r = St.openGift(); if (r) { lootSheet({ name: 'Veselé Vánoce!', img: ico('gift', 7), r }); after(); } };
+A.chest = () => { haptic(); const c = St.chest(), r = St.openChest(); if (r) { lootSheet({ name: R.CHEST[r.kind].name, r, kind: r.kind }); after(); } else if (c.open) toast('Další truhla zítra.', { icon: R.CHEST[c.kind].icon }); else inside(c.kind); };
+/** Co v truhle může být: šance podle kvality. S každou truhlou bez epického kusu roste. */
+function inside(kind) {
+  const p = St.progress(), q = R.chestOdds(kind, { dry: S.dry, luck: St.stats().luck }), pc = v => v >= .1 ? `${Math.round(v * 100)} %` : `${(v * 100).toFixed(1).replace('.', ',')} %`; open(`<div class="loot"><div class="pale">${ico(R.CHEST[kind].icon, 7)}</div><h2>${R.CHEST[kind].name}</h2><p>${p.total ? `Otevře se, až bude hotovo všech ${pl(p.total, 'úkol', 'úkoly', 'úkolů')}.` : 'Přidej si na dnešek úkoly.'}</p></div><div class="oddsbar">${q.map((v, i) => v > .001 ? `<i class="b${i}" style="flex:${v + .03}"></i>` : '').join('')}</div><div class="oddsl">${q.map((v, i) => v > .001 ? `<span><i class="b${i}"></i>${R.RAR[i].name}<b>${pc(v)}</b></span>` : '').join('')}</div>${kind < 2 ? '<p class="muted center">Šance na epický kus roste s každou truhlou.</p>' : ''}<button class="btn gold wide" data-a="close">Jasně</button>`, { mid: 1, label: R.CHEST[kind].name });
+}
+A.gift = () => { const r = St.openGift(); if (r) { lootSheet({ name: 'Veselé Vánoce!', r, kind: 3 }); after(); } };
 A.streak = () => {
   const st = St.streakNow(), now = St.today(), mon = R.addDays(now, -R.dow(now)), gold = R.daysToGold(st);
   open(`${title('Série')}<div class="loot"><div class="bigfl ${St.todayGood() ? '' : 'dim'}">${ico('flame', 9)}<b>${st}</b></div></div><div class="wk">${R.DAYS.map((d, i) => { const k = R.addDays(mon, i), p = St.progress(k), ok = k <= now && R.goodDay(p.done, p.total); return `<span class="${ok ? 'ok' : ''} ${k === now ? 'now' : ''}">${ico('flame', 2)}${d}</span>`; }).join('')}</div>

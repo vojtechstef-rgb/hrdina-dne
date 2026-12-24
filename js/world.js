@@ -14,10 +14,12 @@ export const cds = { dash: 0, spin: 0, rage: 0, drink: 0 };
 export const SKILLS = { dash: { lv: 2, cd: 4, name: 'Úskok', icon: 'dash' }, spin: { lv: 5, cd: 8, name: 'Vír', icon: 'spin' }, rage: { lv: 10, cd: 30, name: 'Hněv', icon: 'rage' } };
 // Obyčejná příšera stihne za svůj krátký život zaútočit málokrát, proto kouše víc (naměřeno botem).
 const BITE = 1.7;
+/** Jak dlouho se po lektvaru čeká na další. */
+export const DRINK = 6;
 // Každá zbraň se drží jinak, ale za vteřinu ublíží stejně: dýka bodá rychle, kladivo pomalu a odhazuje.
 const HOLD = { stick: { cd: .42, m: 1, arc: 1, push: 1 }, sword: { cd: .42, m: 1, arc: 1.1, push: 1 }, axe: { cd: .5, m: 1.19, arc: 1.45, push: 1.1 }, hammer: { cd: .6, m: 1.43, arc: 1, push: 1.9 }, dagger: { cd: .32, m: .762, arc: .8, push: .6 }, staff: { cd: .46, m: 1.095, arc: 1.25, push: 1.3 } };
 /** Všechno, co se ve světě právě děje. */
-export const w = { map: null, zone: -1, hero: null, mobs: [], act: [], shots: [], drops: [], parts: [], texts: [], marks: [], folk: [], pen: [], hens: [], birds: [], ghosts: [], later: [], pet: null, stats: null, sprite: null, foe: null, goal: null, near: null, fade: null, look: null, matUp: null, shake: 0, freeze: 0, time: 0, glow: 0, day: '' };
+export const w = { map: null, zone: -1, hero: null, mobs: [], act: [], shots: [], drops: [], parts: [], texts: [], marks: [], folk: [], pen: [], hens: [], birds: [], ghosts: [], steps: [], later: [], pet: null, stats: null, fig: null, foe: null, goal: null, near: null, fade: null, look: null, matUp: null, shake: 0, freeze: 0, time: 0, glow: 0, day: '' };
 let raf = 0, last = 0, running = false, paused = false, saveT = 0, dayT = 0;
 
 // ---------- Mapy ----------
@@ -32,7 +34,7 @@ function build(z) {
 }
 let half = null;
 /** Rozložení mapy bez malování. Příprava na pozadí ho nechává stranou, aby se nedělalo dvakrát. */
-function plan(z, key) { if (half?.key === key) { const m = half.m; half = null; return m; } const [, lit, win] = key.split('|'); return z < 0 ? M.townMap({ lit: lit === '1', winter: win === '1', done: St.S.stats.done, hero: Sp.heroSprite(St.S.look, St.S.gear).di }) : M.zoneMap(z); }
+function plan(z, key) { if (half?.key === key) { const m = half.m; half = null; return m; } const [, lit, win] = key.split('|'); return z < 0 ? M.townMap({ lit: lit === '1', winter: win === '1', done: St.S.stats.done, hero: Sp.heroFull(St.S.look, St.S.gear) }) : M.zoneMap(z); }
 const place = () => { const p = St.S.world; if (!Number.isInteger(p.zone) || p.zone > 7 || (p.zone >= 0 && !R.zoneOpen(St.S, p.zone))) { p.zone = -1; p.x = 0; } return p; };
 /** Připraví mapu předem, aby se svět otevřel hned. */
 const idle = () => new Promise(f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 80));
@@ -50,7 +52,7 @@ function unit(id, lv, x, y, o = {}) {
   return { id, lv, x, y, hx: x, hy: y, max: hp, hp, dmg: q.dmg * b.dmg * (k ? k.dmg : o.minion ? 1 : BITE), touch: k?.touch, spec: k?.spec, spd: k ? Math.max(30, b.spd * .8) : b.spd, ai: b.ai, fly: b.fly, pack: b.pack, glow: b.glow, r: Sp.MOB[id].w * big / 2, k: big, st: k ? 'sleep' : 'idle', t: rnd() * 2, cd: 0, face: rnd() < .5 ? 1 : -1, hit: 0, kx: 0, ky: 0, dead: 0, ph: rnd() * 9, n: 0, ...o };
 }
 const spot = k => [k % w.map.W * TS + 8, (k / w.map.W | 0) * TS + 12];
-function mobAt(s) { const Z = R.ZONES[w.zone]; return unit(Z.mobs[s.mix && s.c ? s.c - 1 : s.c], Math.max(1, Z.lv[s.c] - (s.mix ? 1 : 0)), ...spot(s.k), { s }); }
+function mobAt(s, i) { const Z = R.ZONES[w.zone]; return unit(Z.mobs[s.mix && s.c ? s.c - 1 : s.c], Math.max(1, Z.lv[s.c] - (s.mix ? 1 : 0)), ...spot(s.k), { s, i }); }
 /** Náčelník sedí u ohně. Když už je tábor dobytý, toulá se další den opodál. */
 function chiefAt(c) {
   const Z = R.ZONES[w.zone], m = w.map, C = m.camps[c]; let x = C.X, y = C.Y + 27;
@@ -58,8 +60,9 @@ function chiefAt(c) {
   return unit(Z.mobs[c], Z.lv[c] + 1, x, y, { chief: 1, c, name: Z.chiefs[c], atk: R.chiefAttack(Z.mobs[c]), see: 74, leash: 176, every: 3.6 });
 }
 const bossAt = () => { const Z = R.ZONES[w.zone], [x, y] = w.map.arena; return unit(Z.boss, Z.bossLv, x * TS + 8, y * TS + 14, { boss: 1, c: R.CAMPS, name: R.BOSSES[Z.boss].name, atk: R.BOSSES[Z.boss].atk, see: 86, leash: 196, every: 2.4 }); };
+/** Osídlí mapu. Kdo dnes padl, vrátí se až zítra: svět je na pár minut denně, ne na nekonečné sbírání. */
 function populate() {
-  w.day = St.today(); w.mobs = []; w.act = []; w.foe = null; if (w.zone < 0) return; for (const s of w.map.spots) w.mobs.push(mobAt(s));
+  w.day = St.today(); w.mobs = []; w.act = []; w.foe = null; if (w.zone < 0) return; const gone = new Set(St.slain(w.zone)); w.map.spots.forEach((s, i) => gone.has(i) || w.mobs.push(mobAt(s, i)));
   for (let c = 0; c < R.CAMPS; c++) if (!St.isDown(w.zone, c)) w.mobs.push(chiefAt(c)); if (!St.isDown(w.zone, R.CAMPS)) w.mobs.push(bossAt());
 }
 
@@ -75,7 +78,7 @@ function field(k0, shut) { const m = w.map, D = new Int16Array(m.T.length).fill(
 
 // ---------- Životní cyklus ----------
 export function refresh() {
-  const S = St.S, d = St.goodDays(); w.stats = St.stats(); w.sprite = Sp.heroSprite(S.look, S.gear); w.weapon = Sp.heldWeapon(S.gear); w.weaponTier = S.gear.weapon?.tier || 0; w.hold = HOLD[S.gear.weapon?.icon] || HOLD.stick; w.flag = Sp.CLOTH[S.look.cloth || 0]; w.fiery = S.pet === 'egg'; w.gift = St.giftReady(); vital();
+  const S = St.S, d = St.goodDays(); w.stats = St.stats(); w.fig = Sp.figure(S.look, S.gear); w.hold = HOLD[S.gear.weapon?.icon] || HOLD.stick; w.flag = Sp.CLOTH[S.look.cloth || 0]; w.fiery = S.pet === 'egg'; w.gift = St.giftReady(); vital();
   w.pet = { cd: 0, face: 1, hop: 0, x: w.hero?.x - 10 || 0, y: w.hero?.y || 0, ...w.pet, sp: Sp.petSprite(S.pet, R.petStage(d)), awake: S.pet !== 'egg' || R.petStage(d) > 0 };
 }
 /** Co se má kreslit podle životů a postupu. */
@@ -83,8 +86,8 @@ function vital() { w.low = St.S.hp < .25; w.prog = w.zone < 0 ? 0 : St.S.world.p
 function enter(z, at) {
   const S = St.S, m = build(z); w.zone = z; w.map = m; S.world.zone = z; vital(); let [x, y] = m.start;
   if (Array.isArray(at)) [x, y] = at; else if (Number.isInteger(at) && m.camps[at]) { x = m.camps[at].X; y = m.camps[at].Y + 30; } else if (at === 'gate') [x, y] = m.gateSpot;
-  for (const k of ['shots', 'drops', 'parts', 'texts', 'marks', 'birds', 'ghosts', 'later']) w[k] = []; for (const g of m.gates) { g.open = undefined; g.sink = 0; } gates(); if (block(x, y, 4)) [x, y] = m.start;
-  w.hero = { x, y, dir: 'd', walk: 0, atk: 0, swing: 0, ang: 0, inv: 1.4, hurt: 0, dash: 0, rage: 0, spin: 0, dead: 0, still: 0 }; w.near = null; w.look = null; hooks.action(null); refresh(); w.pet.x = x - 12; w.pet.y = y + 2;
+  for (const k of ['shots', 'drops', 'parts', 'texts', 'marks', 'birds', 'ghosts', 'steps', 'later']) w[k] = []; for (const g of m.gates) { g.open = undefined; g.sink = 0; } gates(); if (block(x, y, 4)) [x, y] = m.start;
+  w.hero = { x, y, dir: 'd', walk: 0, atk: 0, swing: 0, ang: 0, inv: 1.4, hurt: 0, dash: 0, rage: 0, spin: 0, dead: 0, still: 0 }; w.near = null; w.look = null; hooks.action(null); refresh(); w.pet.x = x + (w.map.door?.[0] > x ? 24 : -24); w.pet.y = y + 4;
   populate(); people(); aim(); music(S.set.music, Math.max(0, z)); persist(); View.snap(w); hooks.hud();
 }
 export function start(canvas) {
@@ -120,10 +123,10 @@ function hurtMob(m, mult = 1, src = w.hero) {
 }
 function kill(m) {
   const S = St.S, s = w.stats, big = m.chief || m.boss; m.dead = .001; m.hp = 0; sfx('die'); burst(m.x, m.y - 6, ['#fff6e0', '#c9c3d4', '#8a8498'], big ? 40 : 12, big ? 130 : 80); w.freeze = Math.max(w.freeze, big ? .16 : .03);
-  S.stats.mobs[m.id] = (S.stats.mobs[m.id] || 0) + 1; if (big) return triumph(m); S.stats.kills++; if (m.minion) return; m.resp = 45 + rnd() * 30;
+  S.stats.mobs[m.id] = (S.stats.mobs[m.id] || 0) + 1; if (big) return triumph(m); S.stats.kills++; if (m.minion) return; St.slain(w.zone).push(m.i);
   const xp = R.mobXp(m.lv, s.level), c = R.mobCoins(m.lv, s.level) * s.coin * (.7 + rnd() * .6), coins = Math.floor(c) + (rnd() < c % 1 ? 1 : 0), n = Math.min(3, coins), tier = R.ZONES[w.zone].tier;
-  if (xp) { S.xp += xp; text(m.x, m.y - 24, `+${Math.round(xp) || 1} XP`, '#a8f05a'); levels(St.level() - s.level); } for (let i = 0; i < n; i++) drop(m, 'coin', { n: Math.floor(coins / n) + (i < coins % n ? 1 : 0) });
-  if (rnd() < R.matChance(m.lv, s.level, s.luck)) drop(m, 'mat', { tier }); if (s.level - m.lv <= 4 && rnd() < .008 * (1 + s.luck)) drop(m, 'item', { it: R.makeItem(tier, { luck: s.luck }) }); St.save(1); hooks.hud();
+  if (xp) { S.xp += xp; text(m.x, m.y - 24, `+${xp} XP`, '#a8f05a'); levels(St.level() - s.level); } for (let i = 0; i < n; i++) drop(m, 'coin', { n: Math.floor(coins / n) + (i < coins % n ? 1 : 0) });
+  if (rnd() < R.matChance(m.lv, s.level, s.luck)) drop(m, 'mat', { tier }); if (s.level - m.lv <= 4 && rnd() < .015 * (1 + s.luck)) drop(m, 'item', { it: R.makeItem(tier, { luck: s.luck }) }); St.save(1); hooks.hud();
 }
 function levels(up) { if (up <= 0) return; const h = w.hero; St.S.hp = 1; refresh(); sfx('level'); burst(h.x, h.y - 8, ['#a8f05a', '#ffd23e', '#fff6e0'], 44, 110); w.glow = 1; text(h.x, h.y - 30, 'NOVÁ ÚROVEŇ', '#a8f05a', 2); hooks.level(w.stats.level); }
 /** Padl náčelník nebo boss: tábor je dobytý a palisáda se otevře. */
@@ -149,7 +152,7 @@ function hurtHero(d, from, lv) {
 /** Hrdina padl: probudí se v městečku s posledním životem. */
 function die() { w.hero.dead = 1.8; input.auto = false; hooks.auto(); w.shots = []; w.marks = []; w.freeze = .12; St.fall(); sfx('lose'); haptic(); }
 export function drink() {
-  const h = w.hero; if ((running && h?.dead) || cds.drink > 0) return 0; const f = St.drink(); if (!f) return 0; sfx('heal'); if (running) { vital(); cds.drink = .8; burst(h.x, h.y - 8, ['#ff8a9a', '#fff'], 16, 50); text(h.x, h.y - 20, `+${Math.round(f * w.stats.hp)}`, '#ff8a9a', 1); hooks.hud(); } return f;
+  const h = w.hero; if ((running && h?.dead) || cds.drink > 0) return 0; const f = St.drink(); if (!f) return 0; sfx('heal'); if (running) { vital(); cds.drink = DRINK; burst(h.x, h.y - 8, ['#ff8a9a', '#fff'], 16, 50); text(h.x, h.y - 20, `+${Math.round(f * w.stats.hp)}`, '#ff8a9a', 1); hooks.hud(); } return f;
 }
 export const has = n => (w.stats?.level || St.level()) >= SKILLS[n].lv;
 export function skill(n) {
@@ -167,21 +170,21 @@ function update(dt) {
   if (h.dead) { h.dead -= dt; if (h.dead <= 0) { h.dead = .01; go(-1, undefined, () => hooks.died()); } fx(dt); return; }
   dayT += dt; if (dayT > 8) { dayT = 0; if (w.day !== St.today()) { populate(); hooks.hud(); } if (w.zone < 0 && !built.has(townKey())) enter(-1, [h.x, h.y]); }
   w.act = w.mobs.filter(m => !m.dead && Math.abs(m.x - h.x) < 230 && Math.abs(m.y - h.y) < 300); let gone = false;
-  for (const m of w.mobs) if (m.dead) { m.dead += dt; if (!m.resp) gone ||= m.dead > 2; else if (m.dead > m.resp && Math.hypot(m.hx - h.x, m.hy - h.y) > 230) Object.assign(m, mobAt(m.s), { prov: false, resp: 0, stuck: 0 }); } else if (m.k > 1) { const near = w.act.includes(m); if (!near) { if (w.foe === m) w.foe = null; if (m.st !== 'sleep') Object.assign(m, { x: m.hx, y: m.hy, st: 'sleep', out: 0, stuck: 0 }); } if (m.hp < m.max && (m.st === 'sleep' || m.st === 'home')) m.hp = Math.min(m.max, m.hp + m.max * .08 * dt); } if (gone) w.mobs = w.mobs.filter(m => m.resp || m.dead <= 2);
+  for (const m of w.mobs) if (m.dead) { m.dead += dt; gone ||= m.dead > 2; } else if (m.k > 1) { const near = w.act.includes(m); if (!near) { if (w.foe === m) w.foe = null; if (m.st !== 'sleep') Object.assign(m, { x: m.hx, y: m.hy, st: 'sleep', out: 0, stuck: 0, mad: 0, age: 0 }); } if (m.hp < m.max && (m.st === 'sleep' || m.st === 'home')) m.hp = Math.min(m.max, m.hp + m.max * .08 * dt); } if (gone) w.mobs = w.mobs.filter(m => m.dead <= 2);
   // pohyb hrdiny
-  let dx = input.dx, dy = input.dy; if (dx || dy) { if (input.auto) { input.auto = false; hooks.auto(); } } else if (input.auto) [dx, dy] = autopilot(dt); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } h.moving = l > .12;
-  if (h.dash > 0) { h.dash -= dt; for (let i = 0; i < 3; i++) move(h, Math.cos(h.da) * 260 * dt / 3, Math.sin(h.da) * 260 * dt / 3); w.ghosts.push({ x: h.x, y: h.y, k: h.dir + 'a', t: .25 }); }
+  let dx = input.dx, dy = input.dy; if (dx || dy) { if (input.auto) { input.auto = false; hooks.auto(); } } else if (input.auto) [dx, dy] = autopilot(dt); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } h.moving = l > .12; h.mx = dx; h.my = dy;
+  if (h.dash > 0) { h.dash -= dt; for (let i = 0; i < 3; i++) move(h, Math.cos(h.da) * 260 * dt / 3, Math.sin(h.da) * 260 * dt / 3); w.ghosts.push({ x: h.x, y: h.y, k: h.dir + 'a0', t: .25 }); }
   else if (h.moving) {
-    const v = 78 * (h.rage > 0 ? 1.2 : 1), f = h.walk | 0; move(h, dx * v * dt, dy * v * dt); h.walk += dt * 7; h.still = 0; if (h.swing <= 0) h.dir = Math.abs(dx) > Math.abs(dy) * .9 ? dx > 0 ? 'r' : 'l' : dy > 0 ? 'd' : 'u';
-    if ((h.walk | 0) !== f && (h.walk | 0) % 2 === 0) w.parts.push({ x: h.x + rnd() * 4 - 2, y: h.y, vx: -dx * 12, vy: -8, g: 10, t: .35, col: w.map.L.p[2], s: rnd() < .4 ? 2 : 1, a: .6 });
+    const v = 78 * (h.rage > 0 ? 1.2 : 1) * (h.swing > 0 ? .55 : 1), f = h.walk | 0; move(h, dx * v * dt, dy * v * dt); h.walk += dt * 7; h.still = 0; if (h.swing <= 0) h.dir = Math.abs(dx) > Math.abs(dy) * .9 ? dx > 0 ? 'r' : 'l' : dy > 0 ? 'd' : 'u';
+    if ((h.walk | 0) !== f && (h.walk | 0) % 2 === 0) { if (w.fig.fx.feet) w.steps.push({ x: h.x + (h.walk % 4 < 2 ? -2 : 2), y: h.y - 1, t: 1, r: w.fig.fx.feet }); w.parts.push({ x: h.x + rnd() * 4 - 2, y: h.y, vx: -dx * 12, vy: -8, g: 10, t: .35, col: w.map.L.p[2], s: rnd() < .4 ? 2 : 1, a: .6 }); }
   } else { h.walk = 0; h.still += dt; }
-  for (const k of ['inv', 'hurt', 'swing', 'rage', 'spin', 'atk']) h[k] = Math.max(0, h[k] - dt); if (w.ghosts.length) { for (const q of w.ghosts) q.t -= dt; w.ghosts = w.ghosts.filter(q => q.t > 0); }
+  for (const k of ['inv', 'hurt', 'swing', 'rage', 'spin', 'atk']) h[k] = Math.max(0, h[k] - dt); if (w.ghosts.length) { for (const q of w.ghosts) q.t -= dt; w.ghosts = w.ghosts.filter(q => q.t > 0); } if (w.steps.length) { for (const q of w.steps) q.t -= dt * .7; w.steps = w.steps.filter(q => q.t > 0); }
   strike(); for (const m of [...w.act]) if (!m.dead) m.chief || m.boss ? brute(m, dt) : ai(m, dt); projectiles(dt); buddy(dt); loot(dt); if (w.zone < 0) townLife(dt); birds(dt); nearest(); guide(dt); fx(dt); saveT += dt; if (saveT > 5) { saveT = 0; persist(); St.save(1); }
 }
-/** Hrdina sám sekne po nejbližším nepříteli na dosah. */
+/** Hrdina sám sekne po nejbližším nepříteli na dosah. Když před ním couvá, nesekne. */
 function strike() {
   const h = w.hero; if (h.atk > 0) return; let b = null, bd = 1e9; for (const m of w.act) { const d = dist(m, h) - m.r; if (!m.dead && d < 18 && d < bd) { bd = d; b = m; } } if (!b) return;
-  const a = angle(h, b); h.ang = a; h.swing = .2; h.atk = w.hold.cd * (h.rage > 0 ? .5 : 1); h.dir = Math.abs(Math.cos(a)) > .7 ? Math.cos(a) > 0 ? 'r' : 'l' : Math.sin(a) > 0 ? 'd' : 'u';
+  const a = angle(h, b); if (h.moving && h.dash <= 0 && Math.cos(a) * h.mx + Math.sin(a) * h.my < -.35) return; h.ang = a; h.swing = .2; h.atk = w.hold.cd * (h.rage > 0 ? .5 : 1); h.dir = Math.abs(Math.cos(a)) > .7 ? Math.cos(a) > 0 ? 'r' : 'l' : Math.sin(a) > 0 ? 'd' : 'u';
   for (const m of [...w.act]) if (dist(m, h) - m.r < 20) { let q = Math.abs(angle(h, m) - a); q = Math.min(q, TAU - q); if (m === b || q < w.hold.arc) hurtMob(m, w.hold.m); }
 }
 function projectiles(dt) {
@@ -191,7 +194,7 @@ function projectiles(dt) {
 function buddy(dt) {
   const p = w.pet, h = w.hero; p.cd -= dt; if (dist(p, h) > 170) { p.x = h.x - 10; p.y = h.y; } const tgt = p.awake ? w.act.find(m => !m.dead && m.prov && dist(m, h) < 70) : null;
   if (tgt && dist(p, tgt) < 14 + tgt.r && p.cd <= 0) { p.cd = 1.1; p.lunge = .15; hurtMob(tgt, R.petDmg, p); } p.lunge = Math.max(0, (p.lunge || 0) - dt);
-  const goal = tgt || h, d = dist(p, goal); p.go = d > (tgt ? 8 + tgt.r : 18); if (p.go) { const a = angle(p, goal), v = Math.min(120, d * 4 + 20); p.x += Math.cos(a) * v * dt; p.y += Math.sin(a) * v * dt; if (Math.abs(Math.cos(a)) > .2) p.face = Math.cos(a) > 0 ? 1 : -1; p.hop += dt * 10; }
+  const goal = tgt || h, d = dist(p, goal); p.go = d > (tgt ? 8 + tgt.r : 25); if (p.go) { const a = angle(p, goal), v = Math.min(120, d * 4 + 20); p.x += Math.cos(a) * v * dt; p.y += Math.sin(a) * v * dt; if (Math.abs(Math.cos(a)) > .2) p.face = Math.cos(a) > 0 ? 1 : -1; p.hop += dt * 10; }
 }
 function loot(dt) {
   const h = w.hero; for (const d of w.drops) { d.t += dt; d.vz -= 260 * dt; d.z = Math.max(0, d.z + d.vz * dt); if (!d.z) { d.vx *= .8; d.vy *= .8; } if (d.t > .55 && dist(d, h) < 140) { const a = Math.atan2(h.y - 4 - d.y, h.x - d.x), v = 90 + d.t * 130; d.x += Math.cos(a) * v * dt; d.y += Math.sin(a) * v * dt; if (dist(d, h) < 10) { d.got = 1; take(d); } } else { d.x += d.vx * dt; d.y += d.vy * dt; } } w.drops = w.drops.filter(d => !d.got && d.t < 60);
@@ -211,8 +214,8 @@ function ai(m, dt) {
     if (home > 150 || d > 170) { m.st = 'back'; return; }
     if (m.ai === 'ranged') { if (d > 78) step1(m, a, m.spd, dt); else if (d < 40) step1(m, a + Math.PI, m.spd * .7, dt); else m.face = h.x > m.x ? 1 : -1; if (m.cd <= 0 && d < 100) { m.st = 'wind'; m.t = .45; } }
     else if (m.ai === 'dash' && m.cd <= 0 && d > 26 + m.r && d < 66) { m.st = 'crouch'; m.t = .42; m.da = a; }
-    else if (d < 15 + m.r * .6) { if (m.cd <= 0) { m.st = 'wind'; m.t = .32; } } else step1(m, a + Math.sin(m.ph * 2) * .3, m.spd, dt);
-  } else if (m.st === 'wind') { m.t -= dt; if (m.t <= 0) { m.st = 'chase'; m.cd = m.ai === 'ranged' ? 1.9 : 1.05; if (m.ai === 'ranged') shot(m, a, 95); else if (d < 24 + m.r * .5) { m.lunge = .15; hurtHero(m.dmg, m); } } }
+    else if (d < 20 + m.r && m.cd <= 0) { m.st = 'wind'; m.t = .36; } else if (d > 13 + m.r * .6) { m.run = (m.run || 0) + dt; step1(m, a + Math.sin(m.ph * 2) * .3, Math.min(72, m.spd * (1 + Math.min(.7, m.run * .1))), dt); }
+  } else if (m.st === 'wind') { m.t -= dt; if (m.t <= 0) { m.st = 'chase'; m.cd = m.ai === 'ranged' ? 1.9 : 1.05; m.run = 0; if (m.ai === 'ranged') shot(m, a, 95); else { m.lunge = .15; if (d < 27 + m.r) hurtHero(m.dmg, m); } } }
   else if (m.st === 'crouch') { m.t -= dt; m.face = Math.cos(m.da) > 0 ? 1 : -1; if (m.t <= 0) { m.st = 'leap'; m.t = .34; } }
   else if (m.st === 'leap') { m.t -= dt; move(m, Math.cos(m.da) * 190 * dt, Math.sin(m.da) * 190 * dt, 5); if (d < 12 + m.r * .6) hurtHero(m.dmg, m); if (m.t <= 0) { m.st = 'chase'; m.cd = 1.5; } }
   for (const o of w.act) if (o !== m && Math.abs(o.x - m.x) < 12 && Math.abs(o.y - m.y) < 9) { const q = Math.atan2(m.y - o.y, m.x - o.x || .1); move(m, Math.cos(q) * 14 * dt, Math.sin(q) * 14 * dt, 5); }
@@ -221,17 +224,17 @@ const SHOT = { shroom: '#e8d05a', wisp: '#7ff0cf', glassspider: '#7fdcf4', shama
 const shot = (m, a, v, d = m.dmg) => w.shots.push({ x: m.x + Math.cos(a) * 8, y: m.y - 7, vx: Math.cos(a) * v, vy: Math.sin(a) * v, d, lv: m.lv, t: 2.2, col: SHOT[m.id] || '#fff6e0' });
 /** Náčelníci a bossové: každý útok předem ukážou, takže se mu dá uhnout. */
 function brute(b, dt) {
-  const h = w.hero, d = dist(b, h), a = angle(b, h), hard = b.hp < b.max * .4; flinch(b, dt);
-  if (b.st === 'sleep') { if (d < b.see && h.inv < 1) wake(b); return; }
+  const h = w.hero, d = dist(b, h), a = angle(b, h), hard = b.hp < b.max * .4, mad = b.mad || 0, rush = (hard ? .7 : 1) * (mad ? .6 : 1); flinch(b, dt);
+  if (b.st === 'sleep') { if (d < b.see && h.inv < 1) wake(b); return; } if (b.st !== 'home') { b.age = (b.age || 0) + dt; const k = b.boss ? R.BOSS : R.CHIEF; if (b.age > k.mad) { if (!mad) { sfx('boss'); w.shake = 5; hooks.title(b.name, 'zuří!', 1); burst(b.x, b.y - 10, ['#ff4a3a', '#ffd23e'], 26, 110); } b.mad = 1 + (b.age - k.mad) / 12; } }
   const away = Math.hypot(h.x - b.hx, h.y - b.hy);
-  if (b.st === 'home') { if (d < 64 && away < b.leash - 40) { b.st = 'chase'; b.t = 1; b.out = 0; w.foe = b; } else if (Math.hypot(b.x - b.hx, b.y - b.hy) < 6 || (b.stuck || 0) > 2) { b.x = b.hx; b.y = b.hy; b.st = 'sleep'; b.prov = false; b.stuck = 0; } else step1(b, Math.atan2(b.hy - b.y, b.hx - b.x), 70, dt); return; }
+  if (b.st === 'home') { if (d < 64 && away < b.leash - 40) { b.st = 'chase'; b.t = 1; b.out = 0; w.foe = b; } else if (Math.hypot(b.x - b.hx, b.y - b.hy) < 6 || (b.stuck || 0) > 2) { b.x = b.hx; b.y = b.hy; b.st = 'sleep'; b.prov = false; b.stuck = 0; b.mad = 0; b.age = 0; } else step1(b, Math.atan2(b.hy - b.y, b.hx - b.x), 70, dt); return; }
   b.out = away > b.leash ? (b.out || 0) + dt : 0; if (b.out > 1.6) { b.st = 'home'; b.out = 0; if (w.foe === b) w.foe = null; return; } b.t -= dt;
-  if (b.st === 'charge') { b.ct -= dt; for (let i = 0; i < 2; i++) move(b, Math.cos(b.ca) * 200 * dt / 2, Math.sin(b.ca) * 200 * dt / 2, 8); w.parts.push({ x: b.x, y: b.y, vx: 0, vy: -10, t: .4, col: w.map.L.p[2], s: 2 }); if (d < b.r + 8) hurtHero(b.dmg * 1.3 * b.spec, b); if (b.ct <= 0) { b.st = 'chase'; b.t = b.every * .55; } return; }
+  if (b.st === 'charge') { b.ct -= dt; for (let i = 0; i < 2; i++) move(b, Math.cos(b.ca) * 200 * dt / 2, Math.sin(b.ca) * 200 * dt / 2, 8); w.parts.push({ x: b.x, y: b.y, vx: 0, vy: -10, t: .4, col: w.map.L.p[2], s: 2 }); if (d < b.r + 8) hurtHero(b.dmg * 1.3 * b.spec * (mad || 1), b); if (b.ct <= 0) { b.st = 'chase'; b.t = b.every * .55; } return; }
   if (b.st === 'aim') { if (b.t <= 0) { b.st = 'charge'; b.ct = b.boss ? .65 : .5; sfx('skill'); } return; }
-  if (b.st === 'cast') { if (b.t <= 0) { const n = b.boss ? hard ? 14 : 10 : hard ? 9 : 7, o = b.boss ? rnd() * TAU : a; for (let i = 0; i < n; i++) shot(b, o + i / n * TAU, 72, b.dmg * .8 * b.spec); sfx('skill'); b.st = 'chase'; b.t = b.every * (hard ? .7 : 1); } return; }
-  b.face = h.x > b.x ? 1 : -1; if (d > (b.ai === 'ranged' ? 60 : b.r + 8)) step1(b, a, b.spd * (hard ? 1.35 : 1), dt); else if (d < b.r + 12 && b.cd <= 0) { b.cd = 1.2; b.lunge = .15; hurtHero(b.dmg * b.touch, b); }
-  if (b.t > 0) return; const k = b.atk[b.n++ % b.atk.length]; b.t = b.every * (hard ? .7 : 1);
-  if (k === 'slam') for (let i = 0; i < (b.boss ? (hard ? 3 : 1) + (w.zone > 4 ? 1 : 0) : hard ? 2 : 1); i++) w.marks.push({ x: h.x + (i ? rnd() * 90 - 45 : 0), y: h.y + (i ? rnd() * 70 - 35 : 0), r: 27, t: .95 + i * .12, max: .95 + i * .12, d: b.dmg * 1.4 * b.spec, lv: b.lv });
+  if (b.st === 'cast') { if (b.t <= 0) { const n = b.boss ? hard ? 14 : 10 : hard ? 9 : 7, o = b.boss ? rnd() * TAU : a; for (let i = 0; i < n; i++) shot(b, o + i / n * TAU, mad ? 92 : 72, b.dmg * .8 * b.spec * (mad || 1)); sfx('skill'); b.st = 'chase'; b.t = b.every * rush; } return; }
+  b.face = h.x > b.x ? 1 : -1; if (d > (b.ai === 'ranged' ? 60 : b.r + 8)) step1(b, a, Math.min(74, b.spd * (hard ? 1.35 : 1) * (mad ? 1.5 : 1)), dt); if (b.jab > 0) { b.jab -= dt; if (b.jab <= 0) { b.lunge = .15; if (d < b.r + 26) hurtHero(b.dmg * b.touch * (mad || 1), b); } } else if (d < b.r + 19 && b.cd <= 0) { b.cd = 1.35; b.jab = .3; }
+  if (b.t > 0) return; const k = b.atk[b.n++ % b.atk.length]; b.t = b.every * rush;
+  if (k === 'slam') for (let i = 0; i < (b.boss ? (hard ? 3 : 1) + (w.zone > 4 ? 1 : 0) : hard ? 2 : 1); i++) w.marks.push({ x: h.x + (i ? rnd() * 90 - 45 : 0), y: h.y + (i ? rnd() * 70 - 35 : 0), r: 27, t: .95 + i * .12, max: .95 + i * .12, d: b.dmg * 1.4 * b.spec * (mad || 1), lv: b.lv });
   if (k === 'burst') { b.st = 'cast'; b.t = .55; } if (k === 'charge') { b.st = 'aim'; b.t = .65; b.ca = a; }
   if (k === 'summon' && w.act.filter(m => m.minion).length < 3) for (const s of [-24, 24]) { const m = unit(R.ZONES[w.zone].mobs[s < 0 ? 0 : 2], b.lv - 3, b.x + s, b.y + 14, { minion: 1 }); m.max = m.hp = Math.round(m.max * .5); m.st = 'chase'; if (!block(m.x, m.y, 5)) w.mobs.push(m); }
 }
@@ -254,7 +257,7 @@ function autopilot(dt) {
   if (pathT <= 0 || !path.length) {
     pathT = .6; const s = tileOf(h), near = (o, x, y) => Math.abs(o.hx - x) < 88 && Math.abs(o.hy - y) < 88, aims = new Set(w.mobs.filter(o => !o.dead && !o.chief && !o.boss && R.danger(o.lv, lv) <= 1).map(tileOf)), shy = w.mobs.filter(o => !o.dead && (o.chief || o.boss || R.danger(o.lv, lv) > 1) && !near(o, h.x, h.y)), from = new Map([[s, -1]]), q = [s]; path = [];
     for (let i = 0; i < q.length; i++) { const k = q[i]; if (aims.has(k)) { for (let c = k; c !== s && c !== -1; c = from.get(c)) path.unshift(c); break; } for (const d of [1, -1, W, -W]) { const n = k + d; if (from.has(n) || !free(m.T[n]) || shy.some(o => near(o, n % W * TS + 8, (n / W | 0) * TS + 8))) continue; from.set(n, k); q.push(n); } }
-    if (!path.length && !w.act.some(o => o.st === 'chase')) return off(w.mobs.some(o => o.dead && !o.chief && !o.boss && !o.minion && R.danger(o.lv, lv) <= 1) ? 'Tady je vyčištěno' : 'Nikdo na tvé síly');
+    if (!path.length && !w.act.some(o => o.st === 'chase')) return off(w.mobs.some(o => !o.dead && !o.chief && !o.boss) ? 'Nikdo na tvé síly' : 'Tady je pro dnešek vyčištěno');
   }
   while (path.length) { const x = path[0] % W * TS + 8, y = (path[0] / W | 0) * TS + 12; if (Math.hypot(x - h.x, y - h.y) < 5) path.shift(); else return [(x - h.x) / 6, (y - h.y) / 6]; } return [0, 0];
 }
@@ -276,8 +279,8 @@ export const WHO = { smith: [{ hair: 4, skin: 2, cloth: 4 }, { gloves: 0 }], mag
 const LOOKS = [{ hair: 1, skin: 3, cloth: 0 }, { hair: 6, skin: 1, cloth: 5, long: 1 }, { hair: 7, skin: 0, cloth: 1 }, { hair: 5, skin: 4, cloth: 2, long: 1 }];
 function people() {
   w.folk = []; w.pen = []; w.hens = []; const m = w.map; if (w.zone >= 0) return;
-  for (const p of m.places) if (WHO[p.id]) w.folk.push({ x: p.x + (p.id === 'pets' ? 24 : 20), y: p.y + 3, sp: Sp.heroSprite(...WHO[p.id]), dir: 'd', walk: 0, stay: 1 });
-  LOOKS.forEach((q, i) => { const [x, y] = m.walk[(i * 3 + 1) % m.walk.length]; w.folk.push({ x, y, sp: Sp.heroSprite(m.winter && i === 1 ? { ...q, hat: 'santa' } : q, m.winter ? { gloves: 0 } : {}), dir: 'd', walk: 0, path: [], t: rnd() * 4 }); });
+  for (const p of m.places) if (WHO[p.id]) w.folk.push({ x: p.x + (p.id === 'pets' ? 24 : 20), y: p.y + 3, fig: Sp.figure(...WHO[p.id]), dir: 'd', walk: 0, stay: 1 });
+  LOOKS.forEach((q, i) => { const [x, y] = m.walk[(i * 3 + 1) % m.walk.length]; w.folk.push({ x, y, fig: Sp.figure(m.winter && i === 1 ? { ...q, hat: 'santa' } : q, m.winter ? { gloves: 0, belt: 0 } : {}), dir: 'd', walk: 0, path: [], t: rnd() * 4 }); });
   const [px, py, pw, ph] = m.pen; w.pen = R.PETS.slice(1).filter(p => !St.S.pets.includes(p.id)).slice(0, 3).map((p, i) => ({ sp: Sp.petSprite(p.id), x: px + 10 + i * 20, y: py + 10 + i * 8, t: rnd() * 3, face: 1, box: [px, py, pw, ph] }));
   w.hens = [0, 1, 2].map(i => ({ hen: i, x: 12 * TS + i * 14, y: 34 * TS + i * 7, t: rnd() * 3, face: 1, box: [10 * TS, 33.4 * TS, 4 * TS, 2.6 * TS] }));
 }

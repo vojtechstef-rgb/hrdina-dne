@@ -199,7 +199,8 @@ const ref = (l, g) => ({ atk: (8 + 2.2 * l + CURVE.atk(g)) * 1.05, hp: 60 + 10 *
 export const mobStats = (lv, g = gearAt(lv)) => { const q = ref(lv, g); return { hp: q.atk * 4.7, dmg: q.hp * .084 }; };
 /** Rozdíl úrovní: na silnější příšery míň platí tvoje rány a jejich víc bolí. */
 export const edge = (hero, mob) => ({ deal: clamp(1 - .07 * (mob - hero), .3, 1.2), take: clamp(1 + .1 * (mob - hero), .5, 2.6) });
-export const CHIEF = { hp: 4.6, dmg: 1.25, xp: 8, first: 20 }, BOSS = { hp: 15, dmg: 1.4, xp: 80 };
+/** Náčelníci a bossové: touch = obyčejná rána zblízka, spec = ohlášený útok, kterému se dá uhnout. Kdo uhýbá, ušetří asi polovinu životů. */
+export const CHIEF = { hp: 6.4, dmg: 1.25, touch: .5, spec: 1.32, xp: 8, first: 20 }, BOSS = { hp: 18, dmg: 1.4, touch: .6, spec: 1.35, xp: 80 };
 /** Slabé příšery skoro nic nedají: vyplatí se jen ty, které hrdinovi stačí. */
 const worth = (lv, hero, a) => a[hero - lv <= 2 ? 0 : hero - lv <= 4 ? 1 : 2];
 export const mobXp = (lv, hero) => worth(lv, hero, [1, .4, 0]);
@@ -295,13 +296,17 @@ export const ACH = [
   ['first', 'První krok', 'Splň první úkol', S => S.stats.done >= 1], ['h25', 'Rozjezd', 'Splň 25 úkolů', S => S.stats.done >= 25], ['h100', 'Stovka', 'Splň 100 úkolů', S => S.stats.done >= 100], ['h500', 'Stroj', 'Splň 500 úkolů', S => S.stats.done >= 500],
   ['s3', 'Zahřátí', 'Série 3 dny', S => S.best >= 3], ['s7', 'Týden v kuse', 'Série 7 dní', S => S.best >= 7], ['s21', 'Zvyk je na světě', 'Série 21 dní', S => S.best >= 21], ['s66', 'Druhá přirozenost', 'Série 66 dní', S => S.best >= 66],
   ['p1', 'Perfektní den', 'Splň všechno za den', S => S.stats.perfect >= 1], ['p10', 'Desetkrát perfektně', '10 perfektních dnů', S => S.stats.perfect >= 10], ['back', 'Zpátky v sedle', 'Vrať se po nepovedeném dni', S => !!S.stats.back],
-  ['c1', 'První tábor', 'Dobuď tábor', S => conquered(S) >= 1], ['c6', 'Pán louky', 'Dobuď 6 táborů', S => conquered(S) >= 6], ['c24', 'Dobyvatel', 'Dobuď 24 táborů', S => conquered(S) >= 24], ['c48', 'Bez hranic', 'Dobuď všech 48 táborů', S => conquered(S) >= 48],
+  ['c1', 'První tábor', 'Dobuď tábor', S => conquered(S) >= 1], ['c6', 'Pán louky', 'Dobuď 6 táborů', S => conquered(S) >= 6], ['c24', 'Dobyvatel', 'Dobuď 24 táborů', S => conquered(S) >= 24],
   ['b1', 'Konec odkládání', 'Poraz Kance Zítráka', S => bossesDown(S) >= 1], ['b4', 'V půlce cesty', 'Poraz 4 bosse', S => bossesDown(S) >= 4], ['b8', 'Konec prokrastinace', 'Poraz Lenoru', S => bossesDown(S) >= 8],
   ['k100', 'Lovec', 'Poraz 100 příšer', S => S.stats.kills >= 100], ['k1000', 'Postrach kraje', 'Poraz 1000 příšer', S => S.stats.kills >= 1000], ['bst', 'Znalec', 'Potkej 24 druhů příšer', S => Object.keys(S.stats.mobs).length >= 24],
   ['t5', 'Pod zemí', '5. patro podzemí', S => S.tower > 5], ['t20', 'Hluboko', '20. patro podzemí', S => S.tower > 20], ['t50', 'Na dně', '50. patro podzemí', S => S.tower > 50],
   ['set', 'Celá sada', 'Obsaď všech 10 míst výbavou', S => SLOT_KEYS.every(k => S.gear[k])], ['p5', 'Kovářův přítel', 'Vylepši něco na +5', S => !!S.stats.plus5], ['p10x', 'Mistrovský kus', 'Vylepši něco na +10', S => !!S.stats.plus10], ['leg', 'Legenda', 'Získej legendární předmět', S => !!S.stats.legend],
   ['pet', 'Nový kamarád', 'Pořiď si mazlíčka', S => S.pets.length > 1], ['duel', 'Přátelské klání', 'Vyhraj souboj s kamarádem', S => S.stats.duels >= 1], ['focus', 'Hluboký ponor', '10× splň úkol s časovačem', S => S.stats.focus >= 10],
 ];
+
+/** Postup k odznaku jako [mám, cíl]. Odznaky, které se nepočítají, vrací null. */
+const COUNTS = { h: S => S.stats.done, s: S => S.best, c: conquered, b: S => bossesDown(S), k: S => S.stats.kills, t: S => S.tower - 1 }, EXTRA = { p10: [S => S.stats.perfect, 10], bst: [S => Object.keys(S.stats.mobs).length, 24], set: [S => SLOT_KEYS.filter(k => S.gear[k]).length, 10], focus: [S => S.stats.focus, 10] };
+export function achGoal(S, id) { const m = /^([hscbkt])(\d+)$/.exec(id), e = EXTRA[id] || (m && [COUNTS[m[1]], +m[2]]); return e && e[1] > 1 ? [Math.min(e[1], e[0](S) || 0), e[1]] : null; }
 
 // ---------- Vesnice roste sama s počtem splněných úkolů ----------
 export const VILLAGE = [

@@ -562,13 +562,17 @@ wwwwk
 ..wkw
 ..wkw`, { w: '#fff6e0', k: '#2b1b2e' }, 1],
   map: [`
-gg.bbb.yy
-ggggbbyyy
-gggggbyyy
-gggrgbbyy
-ggrgrbbyy
-gggrgbbby
-g.ggg.bby`, { g: '#6cc04a', b: '#4fa4f7', y: '#f0c878', r: '#e8455a' }],
+pp......qqpp...
+pgpp..qqhhggpp.
+pgggpqcchhgrgrp
+pggggcchhhggrgp
+pgggbcchhhgrgrp
+pgggbcchhhggggp
+pgyggcchhzyyggp
+pggyyhzzzhggggp
+pgggghhcchggggp
+ppggghqcqqppggp
+..pppqq....pppp`, { p: '#fff0cc', q: '#d6b98a', g: '#6cc04a', h: '#4a9a3a', b: '#4fa4f7', c: '#3a86d8', y: '#ffe27a', z: '#e0b84a', r: '#e8455a' }],
   home: [`
 .....r
 ....rr

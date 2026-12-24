@@ -3,8 +3,8 @@
 import * as R from '../js/rules.js';
 const DAYS = +process.argv[2] || 120, VERBOSE = process.argv[3];
 // Čísla ze skutečného boje ve světě: rány hrdiny za vteřinu, útoky příšery za vteřinu a jaký podíl z nich trefí.
-// Změřeno botem ve světě: náčelník stojí 1,7× a boss 2× víc životů, než by vyšlo z obyčejných úderů.
-const HIT = 1 / .42, MOB_HIT = 1 / 1.37, DODGE = .85, CHIEF_EXTRA = +process.env.C || 1.7, BOSS_EXTRA = +process.env.B || 2;
+// Změřeno botem ve světě (průměr hráče, který jen stojí, a hráče, který uhýbá): náčelník stojí 1,2× a boss 1,7× víc životů, než by vyšlo z obyčejných úderů.
+const HIT = 1 / .42, MOB_HIT = 1 / 1.37, DODGE = .85, CHIEF_EXTRA = +process.env.C || 1.22, BOSS_EXTRA = +process.env.B || 1.69;
 const habits = [['sil', 3], ['vit', 1], ['mys', 2], ['kaz', 2], ['srd', 1], ['kaz', 2]];
 
 export function run({ rate = .85, play = 1, seed = 7, days = DAYS, log = false }) {

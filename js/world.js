@@ -47,7 +47,7 @@ function gates() {
 // ---------- Bytosti ----------
 function unit(id, lv, x, y, o = {}) {
   const b = R.MOBS[id] || { hp: 1, dmg: 1, spd: 30, ai: 'melee' }, q = R.mobStats(lv), k = o.boss ? R.BOSS : o.chief ? R.CHIEF : null, big = k ? 1.5 : 1, hp = Math.round(q.hp * b.hp * (k ? k.hp : 1));
-  return { id, lv, x, y, hx: x, hy: y, max: hp, hp, dmg: q.dmg * b.dmg * (k ? k.dmg : o.minion ? 1 : BITE), spd: k ? Math.max(30, b.spd * .8) : b.spd, ai: b.ai, fly: b.fly, pack: b.pack, glow: b.glow, r: Sp.MOB[id].w * big / 2, k: big, st: k ? 'sleep' : 'idle', t: rnd() * 2, cd: 0, face: rnd() < .5 ? 1 : -1, hit: 0, kx: 0, ky: 0, dead: 0, ph: rnd() * 9, n: 0, ...o };
+  return { id, lv, x, y, hx: x, hy: y, max: hp, hp, dmg: q.dmg * b.dmg * (k ? k.dmg : o.minion ? 1 : BITE), touch: k?.touch, spec: k?.spec, spd: k ? Math.max(30, b.spd * .8) : b.spd, ai: b.ai, fly: b.fly, pack: b.pack, glow: b.glow, r: Sp.MOB[id].w * big / 2, k: big, st: k ? 'sleep' : 'idle', t: rnd() * 2, cd: 0, face: rnd() < .5 ? 1 : -1, hit: 0, kx: 0, ky: 0, dead: 0, ph: rnd() * 9, n: 0, ...o };
 }
 const spot = k => [k % w.map.W * TS + 8, (k / w.map.W | 0) * TS + 12];
 function mobAt(s) { const Z = R.ZONES[w.zone]; return unit(Z.mobs[s.mix && s.c ? s.c - 1 : s.c], Math.max(1, Z.lv[s.c] - (s.mix ? 1 : 0)), ...spot(s.k), { s }); }
@@ -225,12 +225,12 @@ function brute(b, dt) {
   if (b.st === 'sleep') { if (d < b.see && h.inv < 1) wake(b); return; }
   if (b.st === 'home') { if (Math.hypot(b.x - b.hx, b.y - b.hy) < 6 || (b.stuck || 0) > 2) { b.x = b.hx; b.y = b.hy; b.st = 'sleep'; b.hp = b.max; b.prov = false; b.stuck = 0; } else step1(b, Math.atan2(b.hy - b.y, b.hx - b.x), 70, dt); return; }
   if (Math.hypot(h.x - b.hx, h.y - b.hy) > b.leash) { b.st = 'home'; if (w.foe === b) w.foe = null; return; } b.t -= dt;
-  if (b.st === 'charge') { b.ct -= dt; for (let i = 0; i < 2; i++) move(b, Math.cos(b.ca) * 200 * dt / 2, Math.sin(b.ca) * 200 * dt / 2, 8); w.parts.push({ x: b.x, y: b.y, vx: 0, vy: -10, t: .4, col: w.map.L.p[2], s: 2 }); if (d < b.r + 8) hurtHero(b.dmg * 1.3, b); if (b.ct <= 0) { b.st = 'chase'; b.t = b.every * .55; } return; }
+  if (b.st === 'charge') { b.ct -= dt; for (let i = 0; i < 2; i++) move(b, Math.cos(b.ca) * 200 * dt / 2, Math.sin(b.ca) * 200 * dt / 2, 8); w.parts.push({ x: b.x, y: b.y, vx: 0, vy: -10, t: .4, col: w.map.L.p[2], s: 2 }); if (d < b.r + 8) hurtHero(b.dmg * 1.3 * b.spec, b); if (b.ct <= 0) { b.st = 'chase'; b.t = b.every * .55; } return; }
   if (b.st === 'aim') { if (b.t <= 0) { b.st = 'charge'; b.ct = b.boss ? .65 : .5; sfx('skill'); } return; }
-  if (b.st === 'cast') { if (b.t <= 0) { const n = b.boss ? hard ? 14 : 10 : hard ? 9 : 7, o = b.boss ? rnd() * TAU : a; for (let i = 0; i < n; i++) shot(b, o + i / n * TAU, 72, b.dmg * .8); sfx('skill'); b.st = 'chase'; b.t = b.every * (hard ? .7 : 1); } return; }
-  b.face = h.x > b.x ? 1 : -1; if (d > (b.ai === 'ranged' ? 60 : b.r + 8)) step1(b, a, b.spd * (hard ? 1.35 : 1), dt); else if (d < b.r + 12 && b.cd <= 0) { b.cd = 1.2; b.lunge = .15; hurtHero(b.dmg, b); }
+  if (b.st === 'cast') { if (b.t <= 0) { const n = b.boss ? hard ? 14 : 10 : hard ? 9 : 7, o = b.boss ? rnd() * TAU : a; for (let i = 0; i < n; i++) shot(b, o + i / n * TAU, 72, b.dmg * .8 * b.spec); sfx('skill'); b.st = 'chase'; b.t = b.every * (hard ? .7 : 1); } return; }
+  b.face = h.x > b.x ? 1 : -1; if (d > (b.ai === 'ranged' ? 60 : b.r + 8)) step1(b, a, b.spd * (hard ? 1.35 : 1), dt); else if (d < b.r + 12 && b.cd <= 0) { b.cd = 1.2; b.lunge = .15; hurtHero(b.dmg * b.touch, b); }
   if (b.t > 0) return; const k = b.atk[b.n++ % b.atk.length]; b.t = b.every * (hard ? .7 : 1);
-  if (k === 'slam') for (let i = 0; i < (b.boss ? (hard ? 3 : 1) + (w.zone > 4 ? 1 : 0) : hard ? 2 : 1); i++) w.marks.push({ x: h.x + (i ? rnd() * 90 - 45 : 0), y: h.y + (i ? rnd() * 70 - 35 : 0), r: 27, t: .95 + i * .12, max: .95 + i * .12, d: b.dmg * 1.4, lv: b.lv });
+  if (k === 'slam') for (let i = 0; i < (b.boss ? (hard ? 3 : 1) + (w.zone > 4 ? 1 : 0) : hard ? 2 : 1); i++) w.marks.push({ x: h.x + (i ? rnd() * 90 - 45 : 0), y: h.y + (i ? rnd() * 70 - 35 : 0), r: 27, t: .95 + i * .12, max: .95 + i * .12, d: b.dmg * 1.4 * b.spec, lv: b.lv });
   if (k === 'burst') { b.st = 'cast'; b.t = .55; } if (k === 'charge') { b.st = 'aim'; b.t = .65; b.ca = a; }
   if (k === 'summon' && w.act.filter(m => m.minion).length < 3) for (const s of [-24, 24]) { const m = unit(R.ZONES[w.zone].mobs[s < 0 ? 0 : 2], b.lv - 3, b.x + s, b.y + 14, { minion: 1 }); m.max = m.hp = Math.round(m.max * .5); m.st = 'chase'; if (!block(m.x, m.y, 5)) w.mobs.push(m); }
 }
@@ -253,7 +253,7 @@ function autopilot(dt) {
   if (pathT <= 0 || !path.length) {
     pathT = .6; const s = tileOf(h), near = (o, x, y) => Math.abs(o.hx - x) < 88 && Math.abs(o.hy - y) < 88, aims = new Set(w.mobs.filter(o => !o.dead && !o.chief && !o.boss && R.danger(o.lv, lv) <= 1).map(tileOf)), shy = w.mobs.filter(o => !o.dead && (o.chief || o.boss || R.danger(o.lv, lv) > 1) && !near(o, h.x, h.y)), from = new Map([[s, -1]]), q = [s]; path = [];
     for (let i = 0; i < q.length; i++) { const k = q[i]; if (aims.has(k)) { for (let c = k; c !== s && c !== -1; c = from.get(c)) path.unshift(c); break; } for (const d of [1, -1, W, -W]) { const n = k + d; if (from.has(n) || !free(m.T[n]) || shy.some(o => near(o, n % W * TS + 8, (n / W | 0) * TS + 8))) continue; from.set(n, k); q.push(n); } }
-    if (!path.length && !w.act.some(o => o.st === 'chase')) return off('Nikdo na tvé síly');
+    if (!path.length && !w.act.some(o => o.st === 'chase')) return off(w.mobs.some(o => o.dead && !o.chief && !o.boss && !o.minion && R.danger(o.lv, lv) <= 1) ? 'Tady je vyčištěno' : 'Nikdo na tvé síly');
   }
   while (path.length) { const x = path[0] % W * TS + 8, y = (path[0] / W | 0) * TS + 12; if (Math.hypot(x - h.x, y - h.y) < 5) path.shift(); else return [(x - h.x) / 6, (y - h.y) / 6]; } return [0, 0];
 }

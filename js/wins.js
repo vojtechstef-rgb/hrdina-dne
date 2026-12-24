@@ -7,7 +7,7 @@ import { setSound, sfx } from './audio.js';
 import { $, esc, cap, title, toast } from './ui.js';
 import { A, views, open, ask, badge, refresh, ico, pl, mobImg, petImg } from './core.js';
 const MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'], date = k => { const d = R.parseDay(k); return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`; };
-const BADGE = { first: 'check', h: 'list', s: 'flame', p1: 'chest2', p10: 'chest2', back: 'sun', c: 'flag', b1: 'skull', b4: 'skull', b8: 'skull', k: 'sword', bst: 'paw', t: 'stairs', set: 'armor', p5: 'anvil', p10x: 'anvil', leg: 'star', pet: 'paw', duel: 'duel', focus: 'timer' }, icon = id => BADGE[id] || BADGE[id[0]] || 'star';
+const BADGE = { first: 'check', h: 'list', s: 'flame', p1: 'chest2', p10: 'chest2', back: 'sun', c: 'flag', b1: 'skull', b4: 'skull', b8: 'skull', k: 'sword', bst: 'paw', t: 'stairs', set: 'armor', p5: 'anvil', p10x: 'anvil', leg: 'star', pet: 'paw', duel: 'duel', focus: 'timer' }, icon = id => BADGE[id] || BADGE[id[0]] || 'star', num = id => ({ p5: '+5', p10x: '+10', set: '' })[id] ?? R.achGoal(S, id)?.[1] ?? '';
 let mon = 0;
 
 /** Kalendář měsíce: oranžová = den platí do série, zlatá = splněno všechno. */
@@ -17,16 +17,16 @@ function calendar() {
 }
 views.uspechy = {
   draw(m) {
-    const top = R.topZone(S), down = R.bossesDown(S), got = Object.keys(S.ach).length, seen = Object.keys(S.stats.mobs).length;
+    const top = R.topZone(S), down = R.bossesDown(S), got = R.ACH.filter(a => S.ach[a[0]]).length, seen = Object.keys(S.stats.mobs).length;
     m.innerHTML = `<div class="pad"><div class="panel dark stack"><div class="nums"><div><b>${St.streakNow()}</b><span>série</span></div><div><b>${S.best}</b><span>nejdelší</span></div><div><b>${S.stats.done}</b><span>splněno</span></div><div><b>${S.stats.perfect + (St.allDone() ? 1 : 0)}</b><span>perfektně</span></div></div>${calendar()}</div>
-    <div class="section"><h2>Odznaky <span>${got}/${R.ACH.length}</span></h2></div><div class="panel badges">${R.ACH.map(([id, n]) => `<button class="${S.ach[id] ? '' : 'no'}" data-a="ach:${id}" aria-label="${n}">${ico(icon(id), 2)}</button>`).join('')}</div>
+    <div class="section"><h2>Odznaky <span>${got}/${R.ACH.length}</span></h2></div><div class="panel badges">${R.ACH.map(([id, n]) => `<button class="${S.ach[id] ? '' : 'no'}" data-a="ach:${id}" aria-label="${n}">${ico(icon(id), 2)}${num(id) ? `<em>${num(id)}</em>` : ''}</button>`).join('')}</div>
     <div class="section"><h2>Zlozvyky <span>${down}/8</span></h2></div><div class="panel vices">${R.ZONES.map((z, i) => `<button class="${S.world.prog[i] > R.CAMPS ? '' : 'no'}" data-a="vice:${i}" aria-label="${R.BOSSES[z.boss].name}">${mobImg(z.boss, 2)}</button>`).join('')}</div>
     <div class="section"><h2>Příšery <span>${seen}/48</span></h2></div><div class="panel beasts">${R.ZONES.slice(0, top + 1).flatMap(z => z.mobs).map(id => `<button class="${S.stats.mobs[id] ? '' : 'no'}" data-a="mob:${id}" aria-label="${S.stats.mobs[id] ? R.MOBS[id].name : 'Neznámá příšera'}">${mobImg(id, 2)}</button>`).join('')}</div>
     <button class="btn night wide" data-a="settings">${ico('gear', 2)}Nastavení</button></div>`;
   },
 };
 A.mon = d => { mon = Math.min(0, mon + +d); refresh(); };
-A.ach = id => { const [, n, t] = R.ACH.find(a => a[0] === id); open(`<div class="loot"><div class="${S.ach[id] ? 'rays' : 'pale'}">${ico(icon(id), 6)}</div><h2>${n}</h2><p>${t}</p>${S.ach[id] ? `<p class="muted">${date(S.ach[id])}</p>` : ''}</div><button class="btn plain wide" data-a="close">Zavřít</button>`, { mid: 1, label: n }); };
+A.ach = id => { const [, n, t] = R.ACH.find(a => a[0] === id), q = !S.ach[id] && R.achGoal(S, id); open(`<div class="loot"><div class="${S.ach[id] ? 'rays' : 'pale'}">${ico(icon(id), 6)}</div><h2>${n}</h2><p>${t}</p>${S.ach[id] ? `<p class="muted">${date(S.ach[id])}</p>` : q ? `<span class="track goalbar"><i style="width:${100 * q[0] / q[1]}%"></i></span><p class="muted">${q[0]}/${q[1]}</p>` : ''}</div><button class="btn plain wide" data-a="close">Zavřít</button>`, { mid: 1, label: n }); };
 A.vice = i => { const z = R.ZONES[i], b = R.BOSSES[z.boss], ok = S.world.prog[i] > R.CAMPS; open(`<div class="loot"><div class="${ok ? '' : 'pale'}">${mobImg(z.boss, 4)}</div><h2>${b.name}</h2><p>${b.vice}</p><p class="muted">${ok ? `„${b.end}“` : `${z.name}, úroveň ${z.bossLv}`}</p></div><button class="btn plain wide" data-a="close">Zavřít</button>`, { mid: 1, label: b.name }); };
 A.mob = id => { const n = S.stats.mobs[id] || 0, z = R.ZONES.find(q => q.mobs.includes(id)), c = z.mobs.indexOf(id); open(`<div class="loot"><div class="${n ? '' : 'pale'}">${mobImg(id, 6)}</div><h2>${n ? R.MOBS[id].name : '???'}</h2><p>${z.name}, úroveň ${z.lv[c]}</p><p class="muted">poraženo ${n}×</p></div><button class="btn plain wide" data-a="close">Zavřít</button>`, { mid: 1, label: 'Příšera' }); };
 

@@ -11,8 +11,8 @@ import { backdrop } from './battle.js';
 const LEFT = ['helm', 'armor', 'gloves', 'belt', 'boots'], RIGHT = ['weapon', 'shield', 'amulet', 'ring', 'talisman'];
 /** Hrdina s mazlíčkem v krajině, kde zrovna bojuje. */
 function portrait() {
-  const z = R.topZone(S), w = 44, h = 70, c = backdrop(w, h, z, 0, 40), g = c.getContext('2d'), H = Sp.heroFull(S.look, S.gear), pet = Sp.petSprite(S.pet, R.petStage(St.goodDays())), y = 59, sh = (x, r) => { g.fillStyle = 'rgba(28,18,48,.32)'; g.beginPath(); g.ellipse(x, y, r, 2.4, 0, 0, 7); g.fill(); };
-  const hx = Math.round(w / 2 - 14 - (H.width - 18)); sh(hx + H.width - 9, 7); g.drawImage(H, hx, y - H.height + 1); sh(w - 9, pet.c.width * .36); g.drawImage(pet.l, Math.round(w - 9 - pet.c.width / 2), y + 2 - pet.c.height); return `<img class="px" src="${c.toDataURL()}" alt="">`;
+  const z = R.topZone(S), w = 60, h = 70, c = backdrop(w, h, z, 0, 40), px = w / 2 + 13, g = c.getContext('2d'), H = Sp.heroFull(S.look, S.gear), pet = Sp.petSprite(S.pet, R.petStage(St.goodDays())), y = 59, sh = (x, r) => { g.fillStyle = 'rgba(28,18,48,.32)'; g.beginPath(); g.ellipse(x, y, r, 2.4, 0, 0, 7); g.fill(); };
+  const hx = Math.round(w / 2 - 14 - (H.width - 18)); sh(hx + H.width - 9, 7); g.drawImage(H, hx, y - H.height + 1); sh(px, pet.c.width * .36); g.drawImage(pet.l, Math.round(px - pet.c.width / 2), y + 2 - pet.c.height); return `<img class="px" src="${c.toDataURL()}" alt="">`;
 }
 const best = () => S.bag.some(St.usable);
 views.hrdina = {

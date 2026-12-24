@@ -210,6 +210,8 @@ export function dailyWin() { dayLog().boss = 1; const out = { ...R.dailyReward(l
 
 // ---------- Úspěchy a ozdoby ----------
 export function checkAch() { const out = []; for (const [id, name, text, f] of R.ACH) if (!S.ach[id] && f(S)) { S.ach[id] = today(); out.push({ name, text }); } if (out.length) save(1); return out; }
+/** Stavby, které v městečku přibyly od posledního pohledu. */
+export function newBuilds() { const n = R.VILLAGE.filter(b => S.stats.done >= b.at).length, was = S.seen.built ?? n; if (S.seen.built === undefined || n > was) { S.seen.built = n; save(1); } return R.VILLAGE.slice(was, n); }
 /** Nově odemčené pokrývky hlavy (každá se ohlásí jednou). */
 export function newHats() { const got = S.seen.hats ||= []; const out = R.HATS.filter(h => !got.includes(h.id) && h.f(S)); if (out.length) { got.push(...out.map(h => h.id)); save(1); } return out; }
 export const xmas = (d = new Date()) => (d.getMonth() === 11 && d.getDate() >= 18) || (d.getMonth() === 0 && d.getDate() <= 6);

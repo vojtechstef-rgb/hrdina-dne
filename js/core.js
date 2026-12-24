@@ -56,6 +56,7 @@ export function ask(t, text, btn, f) { open(`${title(t)}${text ? `<p>${text}</p>
 const calm = (f, ms) => setTimeout(() => app.fighting || Focus.active() ? calm(f, 900) : f(), ms);
 export function awards() {
   for (const a of St.checkAch()) calm(() => toast(a.name, { icon: 'trophy', color: '#ffe27a', ms: 3400 }), 700);
+  for (const b of St.newBuilds()) calm(() => toast(`V městečku: ${b.name}`, { icon: 'home', color: '#ffe27a', ms: 3400 }), 2300);
   for (const h of St.newHats()) calm(() => toast(`Nová čepice: ${h.name}`, { icon: 'star', btn: 'Nasadit', act: () => { S.look.hat = h.id; St.save(); }, ms: 5200 }), 1500);
 }
 export function badge() { if (!S?.set.badge || !('setAppBadge' in navigator)) return void navigator.clearAppBadge?.().catch(() => { }); const p = St.progress(), n = p.total - p.done; (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { }); }

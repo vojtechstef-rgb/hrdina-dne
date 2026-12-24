@@ -14,7 +14,7 @@ export function box(it, { slot = it?.slot, a, mark = '', on, val, k = 3 } = {}) 
   const T = a ? 'button' : 'span', s = R.SLOTS[slot]; return `<${T} class="slot ${it ? 'r' + it.rar : 'none'} ${on ? 'on' : ''}" ${a ? `data-a="${a}"` : ''} aria-label="${esc(it ? it.name : s.name)}">${ico(it ? it.icon : SHAPE[slot], k, '', it ? it.tier : 3)}${it?.plus ? `<small>+${it.plus}</small>` : ''}${mark}${val && it ? `<em>${R.statText(s.stat, R.itemValue(it))}</em>` : ''}</${T}>`;
 }
 export const UP = `<i class="mk">${ico('up', 1)}</i>`;
-const chip = (k, t, c = '') => `<span class="chip ${c}">${ico(R.STAT[k]?.icon || 'coin', 1)}${t}</span>`, sign = (k, v) => (v > 0 ? '+' : '−') + R.statText(k, Math.abs(v));
+const chip = (k, t, c = '') => `<span class="chip ${c}">${ico(R.STAT[k]?.icon || 'coin', 1)}${String(t).replace(/ %/g, '\u00a0%')}</span>`, sign = (k, v) => (v > 0 ? '+' : '−') + R.statText(k, Math.abs(v));
 /** Co předmět dává: hlavní hodnota a přídavky. */
 export const gives = it => chip(R.SLOTS[it.slot].stat, `${R.STAT[R.SLOTS[it.slot].stat].name.toLowerCase()} +${R.statText(R.SLOTS[it.slot].stat, R.itemValue(it))}`) + bonus(it.af || {});
 const V = { atk: q => q.atk, hp: q => q.hp, def: q => q.def, crit: q => q.crit * 100, luck: q => q.luck * 100 };

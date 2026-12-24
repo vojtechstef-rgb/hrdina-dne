@@ -84,7 +84,7 @@ function drawMob(w, m) {
   g.drawImage(c, X(m.x - W / 2 + lx), Y(y), Math.round(W * S2), Math.round(H * S2)); g.globalAlpha = 1; if (m.dead) return;
   if (m.st === 'sleep' && m.boss) label('z', m.x + W * .4, y + 4 - Math.sin(time * 2) * 2, '#a8d8f0', 9); if (m.see > 0) label('!', m.x, y - 2, '#ff5a4a', 13); if (m === w.foe) return; const far = Math.hypot(m.x - w.hero.x, m.y - w.hero.y); if (m.hp >= m.max && far > 74) return;
   const dg = R.danger(m.lv, w.stats.level), top = y - 5; if (m.k > 1) { label(m.boss ? '' : m.name, m.x, top - 5, '#ffe27a', 8); label(`${m.lv}`, m.x, top + 3, LEVEL[dg], 8); return; }
-  if (m.hp < m.max) { rect(INK, m.x - 9, top, 18, 4); rect('#5a2a3a', m.x - 8, top + 1, 16, 2); rect(dg ? '#f05444' : '#b8b2c6', m.x - 8, top + 1, 16 * Math.max(0, m.hp / m.max), 2); label(`${m.lv}`, m.x - 14, top + 4, LEVEL[dg], 8); } else label(`${m.lv}`, m.x, top + 4, LEVEL[dg], 8, R.clamp((74 - far) / 14, 0, 1));
+  if (m.hp < m.max) { rect(INK, m.x - 9, top, 18, 4); rect('#5a2a3a', m.x - 8, top + 1, 16, 2); rect(dg ? '#f05444' : '#b8b2c6', m.x - 8, top + 1, 16 * Math.max(0, m.hp / m.max), 2); label(`${m.lv}`, m.x - 14, top + 4, LEVEL[dg], 8); } else label(`${m.lv}`, m.x, top + 4, LEVEL[dg], 8, R.clamp(((dg > 1 ? 130 : 74) - far) / 14, 0, 1));
 }
 function drawHero(w) {
   const h = w.hero, HS = w.sprite; if (h.dead) { const c = HS.ri, q = Math.min(1, (1.8 - h.dead) * 4); g.save(); g.translate((h.x - ox) * S2, (h.y - 3 - oy) * S2); g.rotate(-Math.PI / 2 * q); g.drawImage(c, -c.width / 2 * S2, -(c.height - 4) * S2, c.width * S2, c.height * S2); g.restore(); return; }

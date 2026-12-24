@@ -22,7 +22,7 @@ views.svet = {
 function over() {
   const c = el(); if (c.hidden || !w.hero) return; const town = w.zone < 0; c.classList.toggle('town', town); for (const n in World.SKILLS) $(`[data-a="sk:${n}"]`, c).hidden = town || !World.has(n); $('.wact small', c).textContent = S.potions; $('.wact [data-a=drink]', c).hidden = town; $('.wauto', c).hidden = town; $('.wauto', c).classList.toggle('on', World.input.auto); hud();
 }
-function cool() { const c = el(); if (!World.isRunning()) return; for (const n in World.SKILLS) $(`[data-a="sk:${n}"] i`, c).style.height = 100 * World.cds[n] / World.SKILLS[n].cd + '%'; }
+function cool() { const c = el(); if (!World.isRunning()) return; c.classList.toggle('duel', !!w.foe && !w.foe.dead); for (const n in World.SKILLS) $(`[data-a="sk:${n}"] i`, c).style.height = 100 * World.cds[n] / World.SKILLS[n].cd + '%'; }
 /** Joystick vznikne tam, kde prst dopadne. Krátké klepnutí v městečku otevře dům. */
 function joystick(c) {
   let id = null, ox = 0, oy = 0, j = null, t0 = 0, far = 0; const I = World.input, box = el(), end = e => { if (e.pointerId !== id) return; id = null; I.dx = I.dy = 0; j?.remove(); j = null; if (e.type === 'pointerup' && far < 9 && performance.now() - t0 < 350) { const b = c.getBoundingClientRect(), p = World.tapAt(e.clientX - b.left, e.clientY - b.top); if (p) visit(p); } };
@@ -59,7 +59,7 @@ A.go = v => { const [z, c] = v.split(':').map(Number); if (!calm()) return toast
 // ---------- Hlášky ze světa ----------
 Object.assign(World.hooks, {
   hud: over, auto(t) { over(); if (t) toast(t, { icon: 'hero' }); },
-  action(p) { near = p; const b = $('.wdo'); if (b) b.innerHTML = p ? `<button class="btn gold" data-a="use">${p.label}</button>` : ''; },
+  action(p) { near = p = p?.id === 'gate' && w.zone >= 0 ? null : p; const b = $('.wdo'); if (b) b.innerHTML = p ? `<button class="btn gold" data-a="use">${p.label}</button>` : ''; },
   title(n, s, big) { const c = el(); $('.wname', c)?.remove(); c.insertAdjacentHTML('beforeend', `<div class="wname ${big ? 'big' : ''}">${esc(n)}${s ? `<small>${esc(s)}</small>` : ''}</div>`); const e = $('.wname', c); setTimeout(() => e.remove(), 2700); },
   goal(g) { const b = $('.goal'); if (!b) return; b.hidden = !g; if (g) b.innerHTML = `${ico(g.boss ? 'skull' : 'flag', 2)}<span>${g.name}</span><b class="d${R.danger(g.lv, St.level())}">${g.lv}</b>`; },
   level(l) { const s = Object.values(World.SKILLS).find(q => q.lv === l); if (s) toast(`Umíš ${s.name}`, { icon: s.icon, color: '#ffe27a', ms: 3600 }); over(); },

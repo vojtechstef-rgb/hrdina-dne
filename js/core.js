@@ -65,8 +65,8 @@ export const after = () => { awards(); badge(); hud(); refresh(); };
 
 // ---------- Nová úroveň ----------
 export function levelUp(l) {
-  sfx('level'); const now = St.stats(), was = R.heroStats({ ...S, xp: R.xpTotal(l - 1) }), sk = Object.values(World.SKILLS).find(q => q.lv === l), row = (k, ic) => `<span>${ico(ic, 2)}${now[k]} <em>+${now[k] - was[k]}</em></span>`;
-  open(`<div class="loot"><div class="rays">${heroImg(S.look, S.gear, 6)}</div><h2>Úroveň ${l}</h2><div class="gains">${row('atk', 'sword')}${row('hp', 'heart')}</div>${sk ? `<div class="tag big">${ico(sk.icon, 2)}Nová schopnost: ${sk.name}</div>` : ''}</div><button class="btn green wide" data-a="close">Pokračovat</button>`, { mid: 1, label: 'Nová úroveň' });
+  sfx('level'); const now = St.stats(), was = R.heroStats({ ...S, xp: R.xpTotal(l - 1) }), sk = Object.values(World.SKILLS).find(q => q.lv === l), tier = R.TIERS.findIndex((t, i) => i > 1 && t.lv === l), row = (k, ic) => `<span>${ico(ic, 2)}${now[k]} <em>+${now[k] - was[k]}</em></span>`;
+  open(`<div class="loot"><div class="rays">${heroImg(S.look, S.gear, 6)}</div><h2>Úroveň ${l}</h2><div class="gains">${row('atk', 'sword')}${row('hp', 'heart')}</div>${sk ? `<div class="tag big">${ico(sk.icon, 2)}Nová schopnost: ${sk.name}</div>` : ''}${tier > 0 ? `<div class="tag big">${ico(Sp.matIcon(tier), 2)}Odemčená výbava: ${R.TIERS[tier].mat}</div>` : ''}</div><button class="btn green wide" data-a="close">Pokračovat</button>`, { mid: 1, label: 'Nová úroveň' });
 }
 export const levelSoon = r => { if (r.up > 0) soon(() => levelUp(r.level), 500); };
 /** Kdo prodává v městečku: tvář a název obchodu. */

@@ -216,4 +216,4 @@ export function newBuilds() { const n = R.VILLAGE.filter(b => S.stats.done >= b.
 export function newHats() { const got = S.seen.hats ||= []; const out = R.HATS.filter(h => !got.includes(h.id) && h.f(S)); if (out.length) { got.push(...out.map(h => h.id)); save(1); } return out; }
 export const xmas = (d = new Date()) => (d.getMonth() === 11 && d.getDate() >= 18) || (d.getMonth() === 0 && d.getDate() <= 6);
 export const giftReady = (d = new Date()) => d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 31 && !S.seen['gift' + d.getFullYear()];
-export function openGift() { if (!giftReady()) return null; S.seen['gift' + new Date().getFullYear()] = 1; const it = R.makeItem(1, { slot: 'amulet', rar: 2 }); it.name = 'Vánoční hvězda'; const out = { coins: 60, potions: 3, item: it }, g = gain(out); save(); return { ...out, ...g }; }
+export function openGift() { if (!giftReady()) return null; S.seen['gift' + new Date().getFullYear()] = 1; const it = R.makeItem(tierNow(), { slot: 'amulet', rar: 2 }); it.name = 'Vánoční hvězda'; const out = { coins: 60, potions: 3, item: it }, g = gain(out); save(); return { ...out, ...g }; }

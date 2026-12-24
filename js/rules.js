@@ -307,6 +307,11 @@ export function chestLoot({ level, tier, kind = 0, luck = 0, dry = 0, gear = {},
   const s = coinScale(level), C = CHEST[kind], rar = chestRarity(kind, { dry, luck, r }); return { coins: Math.round(C.coins * s), xp: C.xp, mat: C.mat, tier, potions: C.potions, item: makeItem(tier, { r, rar, slot: luckySlot(gear, rar, r) }) };
 }
 
+// ---------- Oheň za patami: odměna za sérii, kterou nejde koupit ani vybojovat ----------
+export const TRAILS = [{ at: 3, name: 'Jiskry za patami' }, { at: 7, name: 'Ohnivá stopa' }, { at: 30, name: 'Modrý oheň' }, { at: 100, name: 'Hvězdný oheň' }];
+/** Jaký oheň hrdina za sebou nechává: −1 zatím žádný. Drží, dokud drží série. */
+export const trailOf = streak => TRAILS.findLastIndex(t => streak >= t.at);
+
 // ---------- Úspěchy ----------
 const topUp = S => Math.max(0, ...Object.values(S.up || {})), epics = S => SLOT_KEYS.filter(k => S.gear[k]?.rar >= EPIC).length;
 const conquered = S => S.world.prog.reduce((a, p) => a + Math.min(p, CAMPS), 0);

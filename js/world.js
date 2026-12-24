@@ -78,7 +78,7 @@ function field(k0, shut) { const m = w.map, D = new Int16Array(m.T.length).fill(
 
 // ---------- Životní cyklus ----------
 export function refresh() {
-  const S = St.S, d = St.goodDays(); w.stats = St.stats(); w.fig = Sp.figure(S.look, S.gear); w.hold = HOLD[S.gear.weapon?.icon] || HOLD.stick; w.flag = Sp.CLOTH[S.look.cloth || 0]; w.fiery = S.pet === 'egg'; w.gift = St.giftReady(); vital();
+  const S = St.S, d = St.goodDays(); w.stats = St.stats(); w.fig = Sp.figure(S.look, S.gear); w.hold = HOLD[S.gear.weapon?.icon] || HOLD.stick; w.flag = Sp.CLOTH[S.look.cloth || 0]; w.fiery = S.pet === 'egg'; w.gift = St.giftReady(); w.trail = R.trailOf(St.streakNow()); vital();
   w.pet = { cd: 0, face: 1, hop: 0, x: w.hero?.x - 10 || 0, y: w.hero?.y || 0, ...w.pet, sp: Sp.petSprite(S.pet, R.petStage(d)), awake: S.pet !== 'egg' || R.petStage(d) > 0 };
 }
 /** Co se má kreslit podle životů a postupu. */
@@ -178,8 +178,13 @@ function update(dt) {
     const v = 78 * (h.rage > 0 ? 1.2 : 1) * (h.swing > 0 ? .55 : 1), f = h.walk | 0; move(h, dx * v * dt, dy * v * dt); h.walk += dt * 7; h.still = 0; if (h.swing <= 0) h.dir = Math.abs(dx) > Math.abs(dy) * .9 ? dx > 0 ? 'r' : 'l' : dy > 0 ? 'd' : 'u';
     if ((h.walk | 0) !== f && (h.walk | 0) % 2 === 0) { if (w.fig.fx.feet) w.steps.push({ x: h.x + (h.walk % 4 < 2 ? -2 : 2), y: h.y - 1, t: 1, r: w.fig.fx.feet }); w.parts.push({ x: h.x + rnd() * 4 - 2, y: h.y, vx: -dx * 12, vy: -8, g: 10, t: .35, col: w.map.L.p[2], s: rnd() < .4 ? 2 : 1, a: .6 }); }
   } else { h.walk = 0; h.still += dt; }
-  for (const k of ['inv', 'hurt', 'swing', 'rage', 'spin', 'atk']) h[k] = Math.max(0, h[k] - dt); if (w.ghosts.length) { for (const q of w.ghosts) q.t -= dt; w.ghosts = w.ghosts.filter(q => q.t > 0); } if (w.steps.length) { for (const q of w.steps) q.t -= dt * .7; w.steps = w.steps.filter(q => q.t > 0); }
+  if (w.trail >= 0) burn(h);
+  for (const k of ['inv', 'hurt', 'swing', 'rage', 'spin', 'atk']) h[k] = Math.max(0, h[k] - dt); if (w.ghosts.length) { for (const q of w.ghosts) q.t -= dt; w.ghosts = w.ghosts.filter(q => q.t > 0); } if (w.steps.length) { for (const q of w.steps) q.t -= dt * (q.f ? .95 : .7); w.steps = w.steps.filter(q => q.t > 0); }
   strike(); for (const m of [...w.act]) if (!m.dead) m.chief || m.boss ? brute(m, dt) : ai(m, dt); projectiles(dt); buddy(dt); loot(dt); if (w.zone < 0) townLife(dt); birds(dt); nearest(); guide(dt); fx(dt); saveT += dt; if (saveT > 5) { saveT = 0; persist(); St.save(1); }
+}
+/** Oheň za patami podle série dní: od tří dnů jiskry, od sedmi plamínky. */
+function burn(h) {
+  if (h.bx === undefined) { h.bx = h.x; h.by = h.y; } const d = Math.hypot(h.x - h.bx, h.y - h.by); if (d < 9) return; if (d < 60) { if (w.trail) w.steps.push({ x: h.bx + rnd() * 4 - 2, y: h.by, t: 1, f: w.trail, s: rnd() }); else for (let i = 0; i < 2; i++) w.parts.push({ x: h.bx + rnd() * 8 - 4, y: h.by, vx: rnd() * 16 - 8, vy: -14 - rnd() * 18, g: -12, t: .5 + rnd() * .3, col: R.pick(['#ff9a2d', '#ffe27a', '#f0503a']), s: 1 }); } h.bx = h.x; h.by = h.y;
 }
 /** Hrdina sám sekne po nejbližším nepříteli na dosah. Když před ním couvá, nesekne. */
 function strike() {

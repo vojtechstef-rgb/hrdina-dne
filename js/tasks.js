@@ -10,6 +10,7 @@ import { sfx, haptic } from './audio.js';
 import { $, esc, title, toast, fly, soon, gainList } from './ui.js';
 import { A, views, show, open, ask, after, ico, pl, levelSoon, closeSheet } from './core.js';
 import { lootSheet } from './items.js';
+import { heroView } from './stage.js';
 const prog = { now: 0, from: 0, party: false }, dm = k => { const d = R.parseDay(k); return `${d.getDate()}. ${d.getMonth() + 1}.`; };
 
 // ---------- Seznam ----------
@@ -20,8 +21,10 @@ function scene() {
 /** Jediné místo s odměnou za den: plamínek série, kolik je hotovo, a truhla za všechno. */
 function strip() {
   const p = St.progress(), c = St.chest(), good = St.todayGood(), st = St.streakNow(), pct = p.total ? 100 * p.done / p.total : 0, at = p.total ? 100 * R.needForGood(p.total) / p.total : 60;
-  return `<button class="fl ${good ? '' : 'dim'}" data-a="streak" aria-label="Série ${pl(st, 'den', 'dny', 'dní')}">${ico('flame', 3)}<b>${st}</b></button><div class="dtrack" role="img" aria-label="Splněno ${p.done} z ${p.total}"><i style="width:${pct}%"></i>${p.total > 1 && at < 100 ? `<span class="${good ? '' : 'dim'}" style="left:${at}%">${ico('flame', 1)}</span>` : ''}</div><button class="chb ${c.ready ? 'ready' : c.open ? '' : 'dim'}" data-a="chest" aria-label="${R.CHEST[c.kind].name}">${ico(c.open ? 'open' : R.CHEST[c.kind].icon, 3)}</button>`;
+  return `<button class="fl ${good ? '' : 'dim'}" data-a="streak" aria-label="Série ${pl(st, 'den', 'dny', 'dní')}">${ico(fire(st), 3)}<b>${st}</b></button><div class="dtrack" role="img" aria-label="Splněno ${p.done} z ${p.total}"><i style="width:${pct}%"></i>${p.total > 1 && at < 100 ? `<span class="${good ? '' : 'dim'}" style="left:${at}%">${ico('flame', 1)}</span>` : ''}</div><button class="chb ${c.ready ? 'ready' : c.open ? '' : 'dim'}" data-a="chest" aria-label="${R.CHEST[c.kind].name}">${ico(c.open ? 'open' : R.CHEST[c.kind].icon, 3)}</button>`;
 }
+/** Plamínek série má barvu ohně, který už hrdina nechává za patami. */
+const fire = st => R.trailOf(st) > 0 ? 'trail' + R.trailOf(st) : 'flame';
 const due = t => { const T = St.today(); return !t.due ? '' : t.due < T ? '<span class="hot">po termínu</span>' : t.due === T ? '' : t.due === R.addDays(T, 1) ? '<span>zítra</span>' : `<span>${dm(t.due)}</span>`; };
 function card(t) {
   const todo = St.isTodo(t), done = St.isDone(t), n = St.countOf(t), tg = t.target || 1, st = todo ? 0 : St.habitStreak(t), meta = done ? '' : [t.after ? `<span class="cue">${esc(t.after)}</span>` : '', t.from ? R.inWindow(t) ? `<span class="ok">teď +20 %</span>` : `<span>${Push.hour(t.from)}–${Push.hour(t.to)}</span>` : '', todo ? due(t) + (t.at && t.due >= St.today() ? `<span>${Push.hour(t.at)}</span>` : '') : '', Push.isOn() && Push.bellOf(t) ? ico('bell', 1) : '', st > 1 ? `<span class="fire">${ico('flame', 1)}${st}</span>` : ''].join('');
@@ -49,7 +52,7 @@ const tag = (t, c) => `<b class="tag" style="background:${c}">${t}</b>`;
 function finish(t, r, el, wasGood) {
   if (r.partial) { sfx('part'); return after(); } sfx('done'); Scene.cheer(); const from = document.querySelector(`[data-a="tick:${t.id}"]`) || el; if (from?.isConnected) { fly(from, 'xp', 4, '.xpb'); fly(from, 'coin', 4, '#p-co'); if (r.potions) fly(from, 'potion', r.potions, '#p-po'); }
   toast('', { html: gainList(r).map(([i, n]) => `<span>${ico(i, 1)}+${n}</span>`).join('') + (r.back ? tag('návrat', '#8a3fc4') : r.focus ? tag('soustředění', '#2a6fc0') : r.onTime ? tag('včas', '#2f8a34') : ''), tag: 'r', ms: 2400 });
-  if (!wasGood && St.todayGood()) setTimeout(() => toast(`Série ${pl(St.streakNow(), 'den', 'dny', 'dní')}`, { icon: 'flame', color: '#ffd98a' }), 1300);
+  if (!wasGood && St.todayGood()) setTimeout(() => { const st = St.streakNow(), i = R.TRAILS.findIndex(q => q.at === st), n = pl(st, 'den', 'dny', 'dní'); toast(i < 0 ? `Série ${n}` : `${R.TRAILS[i].name} za ${n}`, { icon: i < 0 ? fire(st) : 'trail' + i, color: '#ffd98a' }); }, 1300);
   if (r.medal !== null) soon(() => medal(t, r.medal), 900); levelSoon(r); if (St.todayGood()) offer(); after(); requestAnimationFrame(() => requestAnimationFrame(() => { document.querySelector(`.task[data-id="${t.id}"] .tick`)?.classList.add('pop'); if (St.chest().ready) $('#main').scrollTo({ top: 0, behavior: 'smooth' }); }));
 }
 A.tick = (id, el) => { const t = St.findTask(id); if (!t) return; haptic(); if (St.isDone(t)) return ask('Vrátit zpět?', 'Odměna se odečte.', 'Vrátit', () => { St.untick(t); sfx('undo'); }); const g = St.todayGood(), r = St.tick(t); if (r) finish(t, r, el, g); };
@@ -62,10 +65,12 @@ function inside(kind) {
 }
 A.gift = () => { const r = St.openGift(); if (r) { lootSheet({ name: 'Veselé Vánoce!', r, kind: 3 }); after(); } };
 A.streak = () => {
-  const st = St.streakNow(), now = St.today(), mon = R.addDays(now, -R.dow(now)), gold = R.daysToGold(st);
-  open(`${title('Série')}<div class="loot"><div class="bigfl ${St.todayGood() ? '' : 'dim'}">${ico('flame', 9)}<b>${st}</b></div></div><div class="wk">${R.DAYS.map((d, i) => { const k = R.addDays(mon, i), p = St.progress(k), ok = k <= now && R.goodDay(p.done, p.total); return `<span class="${ok ? 'ok' : ''} ${k === now ? 'now' : ''}">${ico('flame', 2)}${d}</span>`; }).join('')}</div>
-  <div class="nums"><div><b>${S.best}</b><span>nejdelší</span></div><div><b>${S.shields}/${R.SHIELDS_MAX}</b><span>štíty</span></div><div><b>+${Math.round(R.streakBonus(S.streak) * 100)} %</b><span>odměny</span></div><div><b>${gold}</b><span>${gold === 1 ? 'den' : gold < 5 ? 'dny' : 'dní'} do zlaté</span></div></div><p class="muted center">Den platí od 60 % úkolů. Štít sérii jednou zachrání.</p>`, { mid: 1, label: 'Série' });
+  const st = St.streakNow(), now = St.today(), mon = R.addDays(now, -R.dow(now)), gold = R.daysToGold(st), tr = R.trailOf(st);
+  open(`${title('Série')}<div class="loot"><div class="bigfl ${St.todayGood() ? '' : 'dim'}">${ico(fire(st), 9)}<b>${st}</b></div></div><div class="wk">${R.DAYS.map((d, i) => { const k = R.addDays(mon, i), p = St.progress(k), ok = k <= now && R.goodDay(p.done, p.total); return `<span class="${ok ? 'ok' : ''} ${k === now ? 'now' : ''}">${ico('flame', 2)}${d}</span>`; }).join('')}</div>
+  <div class="nums"><div><b>${S.best}</b><span>nejdelší</span></div><div><b>${S.shields}/${R.SHIELDS_MAX}</b><span>štíty</span></div><div><b>+${Math.round(R.streakBonus(S.streak) * 100)} %</b><span>odměny</span></div><div><b>${gold}</b><span>${gold === 1 ? 'den' : gold < 5 ? 'dny' : 'dní'} do zlaté</span></div></div><div class="trl">${R.TRAILS.map((q, i) => `<button class="${i <= tr ? 'ok' : ''}" data-a="trail:${i}" aria-label="${q.name}, ${pl(q.at, 'den', 'dny', 'dní')}">${ico('trail' + i, 3)}<span>${pl(q.at, 'den', 'dny', 'dní')}</span></button>`).join('')}</div><p class="muted center">Den platí od 60 % úkolů. Štít sérii jednou zachrání.</p>`, { mid: 1, label: 'Série' });
 };
+/** Ukázka ohně, který hrdina za takovou sérii nechává ve světě za patami. */
+A.trail = v => { const i = +v, q = R.TRAILS[i], st = St.streakNow(); open(`${title(q.name, st >= q.at ? 'hoří za hrdinou, dokud drží série' : `ještě ${pl(q.at - st, 'den', 'dny', 'dní')} v řadě`, ico('trail' + i, 3))}<div class="hero-pick tall">${heroView(S.look, S.gear, { w: 66, h: 54, y: 12, zone: Math.max(0, S.world.zone), trail: i })}</div><button class="btn gold wide" data-a="streak">Zpět</button>`, { label: q.name }); };
 
 // ---------- Podrobnosti ----------
 const daysText = d => d.length === 7 ? 'každý den' : d.join() === '0,1,2,3,4' ? 've všední dny' : d.join() === '5,6' ? 'o víkendu' : d.map(i => R.DAYS[i]).join(', ');

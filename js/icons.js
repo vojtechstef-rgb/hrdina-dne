@@ -882,6 +882,18 @@ ymmwmmy
 .ymmmy.
 ..yyy..`];
 [['#b5703a', '#e2a060', '#ffe0b8'], ['#8e98ac', '#cdd6e4', '#ffffff'], ['#d18e25', '#ffc83d', '#fff6c0'], ['#3f8fc8', '#8fe6ff', '#ffffff']].forEach(([y, m, w], i) => { I['medal' + i] = [MEDAL[0], { r: ['#a8443a', '#3b6fc0', '#c23a5a', '#8a4fc0'][i], y, m, w }]; });
+[['#f0503a', '#ff9a2d', '#ffe27a'], ['#2b62e0', '#4fa4f7', '#b8ecff'], ['#7a35d8', '#c866ff', '#ffd6ff']].forEach(([r, o, y], i) => { I['trail' + (i + 1)] = [I.flame[0], { r, o, y, w: '#fff' }]; });
+I.trail0 = [`
+......o..
+.....oyo.
+.r....o..
+ryr......
+.r..o....
+...oyo...
+....o..r.
+.o....ryr
+oyo....r.
+.o.......`, { r: '#f0503a', o: '#ff9a2d', y: '#ffe27a' }];
 I.once = [`
 .kkkkkkk.
 kpppppppk

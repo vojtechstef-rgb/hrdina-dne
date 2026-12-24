@@ -122,3 +122,8 @@ test('kupec má celý týden stejný epický kus a po koupi už ho nenabídne', 
 test('první den padne nejvýš druhý náčelník a skoro všechny XP dávají úkoly', async () => {
   const { run } = await import('../tools/simulate.mjs'); for (const seed of [1, 2, 3, 4]) { const o = run({ rate: .8, seed, days: 60 }), first = o.camps.filter(c => c[2] === 1).length; assert.ok(first <= 2, `1. den ${first} náčelníků`); assert.ok(o.bosses[0][0] >= 10 && o.bosses[0][0] <= 22, `první boss ${o.bosses[0][0]}. den`); const [life, map] = o.src.xp, [cl, cm] = o.src.coins; assert.ok(life / (life + map) > .85, `XP ze života ${life / (life + map)}`); assert.ok(cl / (cl + cm) > .7, `coiny ze života ${cl / (cl + cm)}`); }
 });
+
+test('oheň za patami jde jen podle série dní', () => {
+  assert.deepEqual([0, 2, 3, 6, 7, 29, 30, 99, 100, 400].map(R.trailOf), [-1, -1, 0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.ok(R.TRAILS.every((t, i, a) => t.name && (!i || t.at > a[i - 1].at)));
+});

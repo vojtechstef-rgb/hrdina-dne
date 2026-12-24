@@ -1,0 +1,53 @@
+// Hrdina: výbava kolem postavy, hodnoty, vlastnosti a batoh.
+import * as R from './rules.js';
+import * as Sp from './sprites.js';
+import * as St from './state.js';
+import { S } from './state.js';
+import { sfx } from './audio.js';
+import { $, esc, title, toast, closeSheet } from './ui.js';
+import { A, views, open, after, ico, pl, heroImg } from './core.js';
+import { box, itemSheet, bonus, UP } from './items.js';
+import { backdrop } from './battle.js';
+const LEFT = ['helm', 'armor', 'gloves', 'belt', 'boots'], RIGHT = ['weapon', 'shield', 'amulet', 'ring', 'talisman'];
+/** Hrdina s mazlíčkem v krajině, kde zrovna bojuje. */
+function portrait() {
+  const z = R.topZone(S), w = 44, h = 70, c = backdrop(w, h, z, 0, 40), g = c.getContext('2d'), H = Sp.heroFull(S.look, S.gear), pet = Sp.petSprite(S.pet, R.petStage(St.goodDays())), y = 59, sh = (x, r) => { g.fillStyle = 'rgba(28,18,48,.32)'; g.beginPath(); g.ellipse(x, y, r, 2.4, 0, 0, 7); g.fill(); };
+  const hx = Math.round(w / 2 - 14 - (H.width - 18)); sh(hx + H.width - 9, 7); g.drawImage(H, hx, y - H.height + 1); sh(w - 9, pet.c.width * .36); g.drawImage(pet.l, Math.round(w - 9 - pet.c.width / 2), y + 2 - pet.c.height); return `<img class="px" src="${c.toDataURL()}" alt="">`;
+}
+const best = () => S.bag.some(St.usable);
+views.hrdina = {
+  draw(m) {
+    const h = St.stats(), l = St.life(h), slot = k => box(S.gear[k], { slot: k, a: `worn:${k}`, mark: S.bag.some(it => it.slot === k && St.usable(it)) ? UP : '' }), bag = [...S.bag].sort((a, b) => St.usable(b) - St.usable(a) || b.tier - a.tier || b.rar - a.rar), j = St.junk(), mats = S.mats.map((n, i) => [i, n]).filter(([i, n]) => i && n);
+    m.innerHTML = `<div class="pad"><div class="doll"><div class="col">${LEFT.map(slot).join('')}</div><button class="stand" data-a="look" aria-label="Upravit vzhled">${portrait()}<b>${esc(S.name)}</b></button><div class="col">${RIGHT.map(slot).join('')}</div></div>
+    <div class="panel dark nums5">${Object.entries(R.STAT).map(([k, s]) => `<button data-a="stat:${k}">${ico(s.icon, 2)}<b>${k === 'hp' ? h.hp : k === 'crit' || k === 'luck' ? R.statText(k, h[k] * 100) : h[k]}</b><span>${s.short || s.name}</span></button>`).join('')}</div>
+    <div class="section"><h2>Vlastnosti</h2></div><div class="panel attrs">${Object.entries(R.ATTR).map(([k, a]) => { const t = R.training(S.attr[k]), v = h.attr[k]; return `<button class="attr" data-a="attr:${k}" style="--fill:${a.color}">${ico(a.icon, 2)}<span class="grow">${a.name}</span><em>${R.STAT[a.stat].short || R.STAT[a.stat].name} +${R.statText(a.stat, R.attrGives(k, v))}</em><b>${v}</b><span class="track"><i style="width:${100 * t.have / t.need}%"></i></span></button>`; }).join('')}</div>
+    <div class="section"><h2>Batoh <span>${S.bag.length}/${St.BAG}</span></h2>${mats.length ? `<div class="mats on">${mats.map(([i, n]) => `<span>${ico(Sp.matIcon(i), 2)}${n}</span>`).join('')}</div>` : ''}</div>
+    ${bag.length ? `<div class="panel"><div class="bag">${bag.map(it => box(it, { a: `item:${it.id}`, mark: St.usable(it) ? UP : it.fresh ? '<i class="new"></i>' : '' })).join('')}</div></div>` : ''}
+    <div class="row">${best() ? '<button class="btn green grow" data-a="best">Nasadit nejlepší</button>' : ''}${j.length ? `<button class="btn plain grow" data-a="junk">Prodat slabší (${j.length})</button>` : ''}<button class="btn night grow" data-a="smith">${ico('anvil', 2)}Kovář</button></div></div>`;
+  },
+};
+A.worn = k => { const it = S.gear[k], b = S.bag.filter(x => x.slot === k && St.usable(x)).sort((x, y) => R.itemScore(y) - R.itemScore(x))[0]; if (b) return itemSheet(b); it ? itemSheet(it) : A.smith(k); };
+A.best = () => { const n = St.equipBest(); if (n) { sfx('loot'); toast(`Nasazeno ${pl(n, 'kus', 'kusy', 'kusů')}`, { icon: 'armor' }); after(); } };
+
+// ---------- Odkud se hodnota bere ----------
+A.stat = k => {
+  const s = R.STAT[k], h = St.stats(), T = St.today(), at = Object.entries(R.ATTR).find(([, a]) => a.stat === k), f = v => '+' + R.statText(k, v), base = { atk: 8, hp: 60, def: 0, crit: 4, luck: 0 }[k], rows = [];
+  if (base) rows.push(['Základ', f(base), 'hero']); rows.push([`${at[1].name} ${h.attr[at[0]]}`, f(R.attrGives(at[0], h.attr[at[0]])), at[1].icon]);
+  for (const it of Object.values(S.gear)) if (it && R.SLOTS[it.slot].stat === k) rows.push([esc(it.name), f(R.itemValue(it)), it.icon, it.tier]); for (const it of Object.values(S.gear)) if (it?.af?.[k]) rows.push([esc(it.name), `+${it.af[k]} %`, it.icon, it.tier]);
+  const p = R.petBonus(S.pet, S.stats.good)[k]; if (p) rows.push(['Mazlíček', `+${p} %`, 'paw']); if (S.elix[k] === T) rows.push([R.ELIXIR[k].name, `+${R.ELIXIR[k].add} %`, R.ELIXIR[k].icon]);
+  const note = { def: `Sníží každé zranění o ${Math.round(h.red * 100)} %.`, crit: 'Šance na zásah 1,75×.', luck: `Lepší kořist a coiny +${Math.round((h.coin - 1) * 100)} %.` }[k];
+  open(`${title(s.name, '', ico(s.icon, 4))}<div class="list sum">${rows.map(([n, v, i, t]) => `<div>${ico(i, 2, '', t)}<span class="grow">${n}</span><b>${v}</b></div>`).join('')}<div class="all">${ico(s.icon, 2)}<span class="grow">Celkem</span><b>${k === 'crit' || k === 'luck' ? R.statText(k, h[k] * 100) : h[k]}</b></div></div>${note ? `<p class="muted center">${note}</p>` : ''}`, { mid: 1, label: s.name });
+};
+A.attr = k => { const a = R.ATTR[k], v = St.stats().attr[k], t = R.training(S.attr[k]), l = St.level(); open(`${title(a.name, '', ico(a.icon, 4))}<div class="list sum"><div>${ico('xp', 2)}<span class="grow">Úroveň</span><b>${l}</b></div><div>${ico('list', 2)}<span class="grow">Trénink</span><b>+${t.plus}</b></div><div class="all">${ico(a.icon, 2)}<span class="grow">Celkem</span><b>${v}</b></div></div><p class="muted center">Každou úroveň +1. Navíc ji trénují úkoly: ${a.from}.</p>`, { mid: 1, label: a.name }); };
+
+// ---------- Vzhled ----------
+let lk = null;
+export const lookForm = (l, hats) => `${hats ? `<div class="hats">${[{ id: '', name: 'Bez čepice' }, ...R.HATS].map(h => { const own = !h.id || (S.seen.hats || []).includes(h.id); return `<button class="${(l.hat || '') === h.id ? 'on' : ''} ${own ? '' : 'lock'}" data-a="${own ? `lk:hat:${h.id}` : `hat-how:${h.id}`}" aria-label="${h.name}">${heroImg({ ...l, hat: h.id }, S.gear, 2)}</button>`; }).join('')}</div>` : ''}
+  <div class="sw-row">${Sp.HAIR.map((c, i) => `<button class="${i === l.hair ? 'on' : ''}" style="background:${c}" data-a="lk:hair:${i}" aria-label="Barva vlasů ${i + 1}"></button>`).join('')}</div><div class="seg">${['Krátké', 'Dlouhé'].map((n, i) => `<button class="${i === (l.long || 0) ? 'on' : ''}" data-a="lk:long:${i}">${n} vlasy</button>`).join('')}</div><div class="sw-row">${Sp.SKIN.map((c, i) => `<button class="${i === l.skin ? 'on' : ''}" style="background:${c}" data-a="lk:skin:${i}" aria-label="Barva pleti ${i + 1}"></button>`).join('')}</div><div class="sw-row">${Sp.CLOTH.map((c, i) => `<button class="${i === l.cloth ? 'on' : ''}" style="background:${c}" data-a="lk:cloth:${i}" aria-label="Barva oblečení ${i + 1}"></button>`).join('')}</div>`;
+const drawLook = keep => open(`${title('Vzhled')}<div class="hero-pick">${heroImg(lk, S.gear, 6)}</div><input type="text" id="l-name" maxlength="16" value="${esc(lk.name)}" autocomplete="off" enterkeyhint="done" aria-label="Jméno">${lookForm(lk, 1)}<button class="btn green wide" data-a="lk-save">Uložit</button>`, { label: 'Vzhled', keep });
+A.look = () => { lk = { ...S.look, name: S.name }; drawLook(); };
+/** Úvodní obrazovka si formulář půjčuje, proto jde změna přesměrovat. */
+export const lookTo = { f: null };
+A.lk = v => { const i = v.indexOf(':'), k = v.slice(0, i), x = v.slice(i + 1), q = k === 'hat' ? x : +x; sfx('tap'); if (lookTo.f) return lookTo.f(k, q); lk.name = $('#l-name').value; lk[k] = q; drawLook(1); };
+A['hat-how'] = id => { const h = R.HATS.find(q => q.id === id); toast(h.how, { icon: 'lock' }); };
+A['lk-save'] = () => { const n = $('#l-name').value.trim().slice(0, 16); if (!n) return toast('Hrdina potřebuje jméno.', { icon: 'edit' }); const { name, ...look } = lk; S.name = n; S.look = look; St.save(); closeSheet(); after(); };

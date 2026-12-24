@@ -21,6 +21,15 @@ test('jednorázový úkol s termínem se počítá do dne, bez termínu až po s
   assert.deepEqual(St.progress(), { done: 0, total: 3 }); St.tick(S.todos[1]); assert.deepEqual(St.progress(), { done: 1, total: 4 }); all(S); St.tick(S.todos[0]); assert.equal(St.allDone(), true); at(2026, 12, 25); St.rollover(); assert.deepEqual(St.progress('2026-12-24'), { done: 4, total: 4 }); assert.equal(St.progress().total, 3);
 });
 test('úkol jde změnit z jednorázového na opakovaný', async () => { const S = await start(0); St.saveTask({ rep: 'once', name: 'Běh', icon: 'walk', cat: 'sil', diff: 2, due: '' }); const t = S.todos[0]; St.saveTask({ ...t, rep: 'days', days: [0, 2] }); assert.equal(S.todos.length, 0); assert.deepEqual(S.habits[0].days, [0, 2]); assert.equal('due' in S.habits[0], false); });
+test('úprava úkolu nechá datum založení, medaili i místo v seznamu', async () => {
+  const S = await start(1), h = S.habits[0], form = (id, rep, name) => ({ id, rep, name, icon: 'star', cat: 'kaz', diff: 3, target: 1, from: '', to: '', after: '', days: [0, 1, 2, 3, 4, 5, 6], due: St.today() }); h.medal = 1; h.focus = 10; St.tick(h);
+  St.saveTask(form(h.id, 'day', 'Jinak')); assert.equal(S.habits[0].name, 'Jinak'); assert.equal(h.created, '2026-12-24'); assert.equal(h.medal, 1); assert.equal(St.habitsOn().length, 1); assert.equal(St.isDone(h), true);
+  St.saveTask({ ...form('', 'once', 'Banka'), id: undefined }); const t = S.todos[0]; St.saveTask(form(t.id, 'once', 'Pošta')); assert.equal(t.name, 'Pošta'); assert.equal(St.todosOn().length, 1); assert.deepEqual(St.progress(), { done: 1, total: 2 });
+});
+test('úkoly poškozené dřívější úpravou se po načtení vrátí do seznamu', async () => {
+  const S = await start(2); all(S); S.log['2026-12-22'] = { h: { h0: { n: 1, r: [1, 1, 1, 1] } }, n: 1 }; delete S.habits[0].created; delete S.habits[1].created; S.todos.push({ id: 't', name: 'Banka', icon: 'once', cat: 'kaz', diff: 1, due: '2026-12-24' }); St.saveNow();
+  await St.load(); assert.deepEqual(St.S.habits.map(h => h.created), ['2026-12-22', '2026-12-24']); assert.equal(St.habitsOn().length, 2); assert.equal(St.todosOn().length, 1);
+});
 test('počet za den: odměna přijde až po poslední části', async () => { const S = await start(1); S.habits[0].target = 3; assert.equal(St.tick(S.habits[0]).partial, true); St.tick(S.habits[0]); assert.ok(St.tick(S.habits[0]).xp > 0); assert.equal(St.tick(S.habits[0]), null); });
 test('od osmého úkolu za den je odměna čtvrtinová a bez lektvarů', async () => { const S = await start(9), r = all(S); assert.ok(r[8].xp < r[7].xp / 3); assert.equal(r[8].potions, 0); });
 test('ikona a vlastnost se poznají z názvu', () => { for (const [n, i] of [['Jít běhat', 'walk'], ['Číst knihu', 'book'], ['Vyčistit zuby', 'tooth'], ['Zavolat mámě', 'people'], ['Posilovna', 'gym'], ['Xyz', '']]) assert.equal(R.guessIcon(n), i, n); for (const t of R.TEMPLATES) assert.ok(R.ATTR[R.ICON_CAT[t[1]]], t[0]); });

@@ -26,6 +26,12 @@ function merge(a, b) { for (const k in b) if (plain(b[k]) && plain(a[k])) merge(
 /** Doplní do uložené hry vše, co v ní chybí. Výbava se nemíchá se startovní. */
 function adopt(d) { const s = fresh(), gear = d.gear; merge(s, d); if (gear) s.gear = { ...Object.fromEntries(R.SLOT_KEYS.map(k => [k, null])), ...gear }; return s; }
 
+/** Vrátí datum založení úkolům, kterým ho dřívější verze při úpravě smazala (zmizely tím ze seznamu). */
+function mend() {
+  const T = today(), days = Object.keys(S.log).sort();
+  for (const h of S.habits) if (!h.created) { h.created = days.find(k => S.log[k].h?.[h.id]) || T; const m = R.medalOf(timesDone(h)); if (m >= 0) h.medal = m; }
+  for (const t of S.todos) { if (!t.created) t.created = t.due && t.due < T ? t.due : T; t.done ||= ''; }
+}
 /** Převod z první verze hry: návyky, historie a série zůstávají, herní část začíná nanovo. */
 export function migrate(o) {
   const lv = (() => { let x = o.xp || 0, l = 1; const need = n => Math.round(40 * n ** 1.25); while (x >= need(l)) { x -= need(l); l++; } return { l, f: x / need(l) }; })();
@@ -55,6 +61,7 @@ export async function load() {
   if (data?.name && (data.v || 1) < 2) { // původní hra zůstane uložená stranou
     try { localStorage.setItem(KEY + '-v1', raw); } catch { } tx('kv', 'readwrite', s => s.put(raw, 'state-v1')).catch(() => { }); S = migrate(data); saveNow();
   } else S = data?.name ? adopt(data) : fresh();
+  mend();
   navigator.storage?.persist?.().catch(() => { });
   return !!data?.name;
 }
@@ -62,7 +69,7 @@ export function saveNow() { clearTimeout(timer); timer = 0; if (!S) return; cons
 export function save(quiet) { if (!timer) timer = setTimeout(saveNow, 400); if (!quiet) for (const f of subs) f(); }
 export async function wipe() { clearTimeout(timer); timer = 0; S = null; for (const k of [KEY, KEY + '-v1']) try { localStorage.removeItem(k); } catch { } try { await tx('kv', 'readwrite', s => s.clear()); await tx('photos', 'readwrite', s => s.clear()); } catch { } }
 export const exportData = () => JSON.stringify({ app: 'hrdina-dne', at: new Date().toISOString(), state: S });
-export function importData(text) { const d = JSON.parse(text); if (d.app !== 'hrdina-dne' || !d.state?.name || !Array.isArray(d.state.habits)) throw new Error('Tohle není záloha Hrdiny dne.'); S = (d.state.v || 1) < 2 ? migrate(d.state) : adopt(d.state); saveNow(); }
+export function importData(text) { const d = JSON.parse(text); if (d.app !== 'hrdina-dne' || !d.state?.name || !Array.isArray(d.state.habits)) throw new Error('Tohle není záloha Hrdiny dne.'); S = (d.state.v || 1) < 2 ? migrate(d.state) : adopt(d.state); mend(); saveNow(); }
 
 // ---------- Úkoly: opakované (habits) i jednorázové (todos) ----------
 export const today = () => R.dayKey();
@@ -146,7 +153,7 @@ export function untick(t) {
 export function saveTask(d) {
   const old = d.id && findTask(d.id), { rep, ...t } = d; t.name = t.name.trim().slice(0, 60);
   if (rep === 'once') { for (const k of ['days', 'target', 'from', 'to', 'after', 'medal', 'focus', 'archived']) delete t[k]; } else { delete t.due; delete t.done; delete t.r; t.days = [...t.days].sort(); }
-  if (old && isTodo(old) === (rep === 'once')) { for (const k in old) if (!(k in t)) delete old[k]; Object.assign(old, t); }
+  if (old && isTodo(old) === (rep === 'once')) Object.assign(old, t);
   else { if (old) removeTask(old); const n = { ...t, id: R.uid(), created: today() }; if (rep === 'once') S.todos.push({ due: '', ...n, done: '' }); else S.habits.push(n); }
   save();
 }

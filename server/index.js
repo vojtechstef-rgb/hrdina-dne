@@ -1,5 +1,6 @@
 // Server upozornění (Cloudflare Workers). Ve smluvený čas pošle do telefonu zapečetěnou obálku.
-// Text si telefon šifruje sám pro sebe, server zná jen adresu telefonu a časy. Po posledním zazvonění vše smaže.
+// Text si telefon šifruje sám pro sebe, server zná jen adresu telefonu a časy. Po posledním zazvonění vše smaže,
+// nejvýš měsíc si nechá důvod, proč zvonění neprošlo.
 
 /** Kam se smí posílat: jen opravdové služby pro upozornění (Apple, Google, Mozilla, Microsoft). */
 const HOSTS = /(^|\.)(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
@@ -16,28 +17,31 @@ export function read(text, now = Date.now()) {
   const list = []; for (const q of d.list) { const [at, b] = Array.isArray(q) ? q : []; if (!Number.isSafeInteger(at) || at > now + AHEAD || typeof b !== 'string' || !/^[\w-]{138,5462}$/.test(b)) return null; if (at > now - 6e4) list.push({ at, b, t: at, n: 0 }); }
   return { to: u.href, list };
 }
-/** Pošle jednu obálku. Vrací stav: 201 doručeno službě, 404 a 410 telefon už upozornění nechce, 0 bez spojení. */
+/** Pošle jednu obálku. Vrací [stav, důvod]: 201 převzato, 404 a 410 telefon už upozornění nechce, 0 bez spojení. */
 async function ring(to, b, env) {
   try {
-    const r = await fetch(to, { method: 'POST', redirect: 'manual', headers: { Authorization: await keys(env, '/sign', new URL(to).origin), TTL: '10800', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream' }, body: bytes(b) });
-    const why = await r.text(); if (!r.ok) console.warn('push', r.status, why.slice(0, 200)); return r.status;
-  } catch (e) { console.warn('push', String(e)); return 0; }
+    const r = await fetch(to, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(2e4), headers: { Authorization: await keys(env, '/sign', new URL(to).origin), TTL: '10800', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream' }, body: bytes(b) });
+    const why = r.ok ? '' : (await r.text()).slice(0, 160); if (why || !r.ok) console.warn('push', r.status, why); else await r.body?.cancel(); return [r.status, why];
+  } catch (e) { console.warn('push', String(e)); return [0, '']; }
 }
 
 /** Budík jednoho telefonu. */
 export class Bell {
   constructor(ctx, env) { this.db = ctx.storage; this.env = env; }
-  async fetch(req) { await this.keep(await req.json()); return new Response(null, { status: 204 }); }
+  /** Uloží nový rozvrh. Když se poslední zvonění nepovedlo, odpoví proč: [kdy, stav, důvod]. */
+  async fetch(req) { const last = await this.db.get('last'); await this.keep(await req.json()); return Response.json({ last }); }
   async keep(d) { if (!d.list.length) { await this.db.deleteAlarm(); await this.db.deleteAll(); return; } await this.db.put('plan', d); await this.db.setAlarm(Math.min(...d.list.map(r => r.at))); }
   async alarm() {
-    const d = await this.db.get('plan'), now = Date.now(); if (!d) return; const due = d.list.filter(r => r.at <= now), again = [];
+    const d = await this.db.get('plan'), had = await this.db.get('last'), now = Date.now(); if (!d) return this.db.deleteAll(); const due = d.list.filter(r => r.at <= now), again = []; let last = null;
     await this.keep({ to: d.to, list: d.list.filter(r => r.at > now) }); // nejdřív škrtnout, pak zvonit: radši nic než dvakrát
     for (const r of due) {
-      if (now - r.t > LATE) continue; const s = await ring(d.to, r.b, this.env);
-      if (s === 404 || s === 410) return this.keep({ to: d.to, list: [] });
+      if (now - r.t > LATE) continue; const [s, why] = await ring(d.to, r.b, this.env); last = [Date.now(), s, why];
+      if (s === 404 || s === 410) { again.length = 0; await this.keep({ to: d.to, list: [] }); break; }
       if ((!s || s === 429 || s >= 500) && r.n < TRIES) again.push({ ...r, n: r.n + 1, at: Date.now() + 3e4 * 2 ** r.n });
     }
     if (again.length) { const p = await this.db.get('plan') || { to: d.to, list: [] }; await this.keep({ to: d.to, list: [...p.list, ...again] }); }
+    if (!last || last[1] >= 200 && last[1] < 300) { if (last && had) await this.db.delete('last'); return; }
+    await this.db.put('last', last); if (await this.db.getAlarm() === null) await this.db.setAlarm(now + AHEAD); // důvod počká na telefon, nejdéle měsíc
   }
 }
 
@@ -70,6 +74,6 @@ export default {
     if (pathname === '/key' && req.method === 'GET') return say(200, await keys(env, '/pub'));
     if (pathname !== '/plan' || req.method !== 'POST') return say(404);
     const text = +req.headers.get('Content-Length') > BIG ? '' : await req.text(); if (!text || text.length > BIG) return say(413); const plan = read(text); if (!plan) return say(400);
-    const id = b64(await crypto.subtle.digest('SHA-256', utf(plan.to))); await env.BELL.get(env.BELL.idFromName(id)).fetch('https://bell/', { method: 'POST', body: JSON.stringify(plan) }); return say(204);
+    const id = b64(await crypto.subtle.digest('SHA-256', utf(plan.to))); const r = await env.BELL.get(env.BELL.idFromName(id)).fetch('https://bell/', { method: 'POST', body: JSON.stringify(plan) }); return say(200, await r.text());
   },
 };

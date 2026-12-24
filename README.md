@@ -18,7 +18,7 @@ Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Spln�
 Webová aplikace se sama v daný čas neozve, musí ji vzbudit server. Tím je složka `server/`: malá služba pro [Cloudflare Workers](https://developers.cloudflare.com/workers/), které stačí plán zdarma.
 
 - **Kdy zvoní:** ráno přehled dne, večer jen když něco chybí a úkol v nastavený čas. Když se hra neotevírá, zvoní čím dál míň a po dvou týdnech ztichne.
-- **Soukromí:** texty si telefon šifruje sám pro sebe (RFC 8291). Server zná jen adresu telefonu a časy, po posledním zazvonění smaže obojí.
+- **Soukromí:** texty si telefon šifruje sám pro sebe (RFC 8291). Server zná jen adresu telefonu a časy, po posledním zazvonění smaže obojí. Když zvonění neprojde, předá hře důvod a ta se přihlásí znovu, nebo ho ukáže.
 - **Klíče:** server si je vytvoří sám při prvním spuštění, nic se nikam nevkládá.
 
 **Založení:** na [dash.cloudflare.com](https://dash.cloudflare.com) zvolit Workers & Pages → Create application → GitHub → tento repozitář, nechat název `hrdina-dne` a dát Deploy. Totéž z počítače udělá `npx wrangler deploy`. Výslednou adresu zapsat do `SERVER` v `js/push.js`. Dokud je prázdná, hra upozornění vůbec nenabízí. Kopie hry na jiné adrese potřebuje ještě změnit `GAME` ve `wrangler.jsonc`.

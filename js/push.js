@@ -54,31 +54,37 @@ const standalone = () => navigator.standalone === true || matchMedia('(display-m
 /** 'ok' = jde zapnout, 'install' = až z ikony na ploše, '' = nenabízet. */
 export const support = () => !SERVER ? '' : 'PushManager' in window && 'Notification' in window && 'serviceWorker' in navigator && isSecureContext ? 'ok' : /iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone() ? 'install' : '';
 export const isOn = () => support() === 'ok' && !!St.S.push.on && granted();
-let timer = 0, chain = Promise.resolve(), boxes = new Map();
+let timer = 0, chain = Promise.resolve(), boxes = new Map(), bad = null, healed = 0;
+/** Proč telefon poslední upozornění nedostal, nebo ''. */
+export const refused = () => { if (!bad) return ''; let w = bad[2] || ''; try { w = JSON.parse(w).reason || w; } catch { } return `${bad[1]} ${w}`.trim().slice(0, 60); };
 async function subscribe() {
   const q = await fetch(SERVER + '/key', { signal: slow() }); if (!q.ok) throw new Error('server'); const key = await q.text(), pm = (await worker()).pushManager, old = await pm.getSubscription();
   if (old) { const k = old.options?.applicationServerKey; if (k && b64(k) === key) return old; await old.unsubscribe(); } return pm.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) });
 }
-const post = (to, list) => { const body = JSON.stringify({ to, list }); return fetch(SERVER + '/plan', { method: 'POST', body, keepalive: body.length < 6e4, signal: slow() }).then(r => r.ok); };
+const post = (to, list) => { const body = JSON.stringify({ to, list }); return fetch(SERVER + '/plan', { method: 'POST', body, keepalive: body.length < 6e4, signal: slow() }).then(r => r.ok ? r.json() : null).catch(() => null); };
 /** Uloží rozvrh pro service worker a pošle ho serveru, když se od minula změnil. */
 async function send(extra = []) {
   const S = St.S, now = Date.now(), all = plan(), list = [...extra, ...all.filter(r => r.at > now + SOON)].slice(0, 48); await St.keep('plan', { day: St.today(), sum: summary(), list: all });
   let sub = await current(); if (!sub || S.push.srv !== SERVER) { sub = await subscribe(); S.push.srv = SERVER; St.save(1); }
   const home = new URL('./', location.href).href, letters = list.map(r => letter(r, home)), n = extra.length, mark = `${R.hash(sub.endpoint + letters.slice(n) + list.slice(n).map(r => r.at))}`; if (!n && localStorage.getItem(MARK) === mark) return true;
   const key = { p256dh: sub.getKey('p256dh'), auth: sub.getKey('auth') }, next = new Map(); for (const l of letters) next.set(l, boxes.get(sub.endpoint + l) || await seal(l, key)); boxes = new Map([...next].map(([l, b]) => [sub.endpoint + l, b]));
-  const ok = await post(sub.endpoint, list.map((r, i) => [r.at, next.get(letters[i])])); if (ok) localStorage.setItem(MARK, mark); return ok;
+  const r = await post(sub.endpoint, list.map((r, i) => [r.at, next.get(letters[i])])), s = r?.last?.[1]; if (!r) return false; localStorage.setItem(MARK, mark); bad = s >= 400 && s < 500 && s !== 429 ? r.last : null;
+  if (bad && !healed) { healed = 1; if (s === 404 || s === 410) { await post(sub.endpoint, []); await sub.unsubscribe(); } if ((await subscribe()).endpoint !== sub.endpoint) { bad = null; return send(extra); } } // vypršelá adresa nebo nový klíč: přihlásit znovu
+  return true;
 }
 /** Jedno odeslání po druhém, ať se rozvrhy nepředběhnou. */
 export const sync = extra => { clearTimeout(timer); timer = 0; return chain = chain.then(() => isOn() ? send(extra) : false).catch(() => false); };
 const later = (ms = 1200) => { clearTimeout(timer); timer = setTimeout(sync, ms); };
 /** Zkušební zazvonění za pár vteřin. */
 export const probe = () => { const now = Date.now(), T = St.today(), n = plan().find(r => r.at > now + SOON), d = n && new Date(n.at), k = n && R.dayKey(n.at); return sync([{ id: 'test', at: now + SOON, tag: 'test', title: 'Upozornění fungují', body: n ? `Další přijde ${k === T ? 'dnes' : k === R.addDays(T, 1) ? 'zítra' : `${d.getDate()}. ${d.getMonth() + 1}.`} ${atHour(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`)}.` : 'Hrdina odpočívá u ohně.' }]); };
+/** Zeptá se serveru, jak dopadlo poslední zvonění. Vrací důvod odmítnutí, nebo ''. */
+export const verdict = async () => { localStorage.removeItem(MARK); await sync(); return refused(); };
 /** Zapne upozornění. Volat přímo z klepnutí, jinak se iPhone nezeptá. Vrací 'ok', 'denied' nebo 'fail'. */
 export async function turnOn() {
   if (await Notification.requestPermission() !== 'granted') return 'denied'; try { await subscribe(); } catch { return 'fail'; }
   const S = St.S; if (!S.push.on) S.set.badge = 1; S.push.on = 1; S.push.srv = SERVER; St.save(1); if (await probe()) return 'ok'; await turnOff(); return 'fail';
 }
-export async function turnOff() { if (St.S) { St.S.push.on = 0; St.save(1); } try { localStorage.removeItem(MARK); const s = await current(); if (s) { await post(s.endpoint, []).catch(() => { }); await s.unsubscribe(); } } catch { } }
+export async function turnOff() { if (St.S) { St.S.push.on = 0; St.save(1); } try { localStorage.removeItem(MARK); const s = await current(); if (s) { await post(s.endpoint, []); await s.unsubscribe(); } } catch { } }
 /** Hlídá změny stavu, návrat do hry i odchod z ní. */
 export function watch() {
   if (support() !== 'ok') return; if (St.S.push.on ? !granted() : granted()) current().then(s => (s || St.S.push.on) && turnOff()).catch(() => { });

@@ -3,6 +3,7 @@ import * as R from './rules.js';
 import * as St from './state.js';
 import { S } from './state.js';
 import * as World from './world.js';
+import * as Push from './push.js';
 import { setSound, sfx } from './audio.js';
 import { $, esc, cap, title, toast } from './ui.js';
 import { A, views, open, ask, badge, refresh, ico, pl, mobImg, petImg } from './core.js';
@@ -32,15 +33,31 @@ A.mob = id => { const n = S.stats.mobs[id] || 0, z = R.ZONES.find(q => q.mobs.in
 
 // ---------- Nastavení ----------
 const sw = (a, t, on) => `<button class="set" data-a="${a}"><span class="grow">${t}</span><span class="sw ${on ? 'on' : ''}"></span></button>`, go = (a, t, i, d) => `<button class="set" data-a="${a}"><span class="grow">${t}${d ? `<br><span class="muted">${d}</span>` : ''}</span>${ico(i, 2)}</button>`;
-A.settings = (_, __, keep) => open(`${title('Nastavení')}<div>${sw('set:sound', 'Zvuky', S.set.sound)}${sw('set:music', 'Hudba ve světě', S.set.music)}${'setAppBadge' in navigator ? sw('badge', 'Číslo na ikoně', S.set.badge) : ''}<a class="set" href="pripominka.ics" target="_blank" rel="noopener"><span class="grow">Připomínky do Kalendáře</span>${ico('cal', 2)}</a>${go('export', 'Zálohovat', 'chest1', S.backup ? date(S.backup) : 'Postup je jen v tomhle telefonu')}${go('import', 'Obnovit ze zálohy', 'open')}${go('howto', 'Jak se hraje', 'scroll')}${go('wipe', 'Začít znovu', 'skull')}</div><p class="muted center">Nový den začíná ve 4:00.</p>`, { label: 'Nastavení', keep });
+const badgeRow = () => 'setAppBadge' in navigator ? sw('badge', 'Číslo na ikoně', S.set.badge) : ''; let last = 'settings';
+A.settings = (_, __, keep) => { last = 'settings'; open(`${title('Nastavení')}<div>${sw('set:sound', 'Zvuky', S.set.sound)}${sw('set:music', 'Hudba ve světě', S.set.music)}${Push.support() ? go('bell', 'Upozornění', 'bell', Push.isOn() ? 'zapnutá' : '') : `${badgeRow()}<a class="set" href="pripominka.ics" target="_blank" rel="noopener"><span class="grow">Připomínky do Kalendáře</span>${ico('cal', 2)}</a>`}${go('export', 'Zálohovat', 'chest1', S.backup ? date(S.backup) : 'Postup je jen v tomhle telefonu')}${go('import', 'Obnovit ze zálohy', 'open')}${go('howto', 'Jak se hraje', 'scroll')}${go('wipe', 'Začít znovu', 'skull')}</div><p class="muted center">Nový den začíná ve 4:00.</p>`, { label: 'Nastavení', keep }); };
 A.set = k => { S.set[k] = S.set[k] ? 0 : 1; setSound(S.set.sound); sfx('tap'); St.save(1); A.settings(0, 0, 1); };
-A.badge = async () => { if (!S.set.badge) { let ok = 'granted'; if ('Notification' in window) ok = await Notification.requestPermission().catch(() => 'denied'); if (ok !== 'granted') return toast('Povol oznámení v Nastavení iPhonu.', { ms: 4000 }); } S.set.badge = S.set.badge ? 0 : 1; St.save(1); badge(); A.settings(0, 0, 1); };
+A.badge = async () => { if (!S.set.badge) { let ok = 'granted'; if ('Notification' in window) ok = await Notification.requestPermission().catch(() => 'denied'); if (ok !== 'granted') return toast('Povol oznámení v Nastavení iPhonu.', { ms: 4000 }); } S.set.badge = S.set.badge ? 0 : 1; St.save(1); badge(); A[last](0, 0, 1); };
+
+// ---------- Upozornění ----------
+const flip = (a, on, label) => `<button class="swb" data-a="${a}" aria-label="${esc(label)}" aria-pressed="${!!on}"><span class="sw ${on ? 'on' : ''}"></span></button>`, bellPart = (k, t, sub) => `<div class="set"><span class="grow">${t}<br><span class="muted">${sub}</span></span>${S.push[k] ? `<input type="time" id="b-${k}" value="${S.push[k + 'At']}" aria-label="${t}">` : ''}${flip('bell-set:' + k, S.push[k], t)}</div>`;
+A.bell = (_, __, keep) => {
+  last = 'bell'; const o = { label: 'Upozornění', keep }, timed = S.habits.filter(h => !h.archived && h.from).sort((a, b) => a.from.localeCompare(b.from));
+  if (Push.support() === 'install') return open(`${title('Upozornění')}<div class="row">${ico('bell', 5)}<p class="grow">Fungují jen z ikony na ploše: <b class="tag">Sdílet</b> › <b class="tag">Přidat na plochu</b></p></div>`, o);
+  if (!Push.isOn()) return open(`${title('Upozornění')}<div class="steps">${[['sun', 'Ráno: co je dnes na řadě.'], ['flame', 'Večer: jen když něco chybí.'], ['timer', 'V daný čas: úkoly, které vybereš.']].map(([i, t]) => `<div><span class="ic">${ico(i, 3)}</span><p>${t}</p></div>`).join('')}</div><button class="btn green wide" data-a="bell-on">${ico('bell', 2)}Zapnout</button>`, { ...o, mid: 1 });
+  open(`${title('Upozornění')}<div>${bellPart('am', 'Ráno', 'co je na řadě')}${bellPart('pm', 'Večer', 'jen když něco chybí')}${timed.map(t => `<div class="set">${ico(t.icon, 2)}<span class="grow">${esc(t.name)}<br><span class="muted">${Push.hour(t.from)}</span></span>${flip('bell-task:' + t.id, t.bell, t.name)}</div>`).join('')}${badgeRow()}</div><div class="row"><button class="btn plain grow" data-a="bell-off">Vypnout</button><button class="btn plain grow" data-a="bell-try">Zkusit</button></div>`, o);
+  for (const k of ['am', 'pm']) { const i = $('#b-' + k); if (i) i.onchange = () => { if (i.value) { S.push[k + 'At'] = i.value; St.save(); } }; }
+};
+A['bell-on'] = async (_, b) => { S.seen.bell = 1; if (b) b.disabled = true; const r = await Push.turnOn(); if (r === 'ok') sfx('part'); badge(); A.bell(0, 0, 1); toast({ ok: 'Zamkni telefon, za chvilku zazvoní.', denied: 'Povol oznámení v nastavení telefonu.', fail: 'Server neodpovídá. Zkus to za chvíli.' }[r], { icon: 'bell', ms: 4500 }); };
+A['bell-off'] = async (_, b) => { b.disabled = true; await Push.turnOff(); sfx('undo'); A.bell(0, 0, 1); };
+A['bell-try'] = async () => toast(await Push.probe() ? 'Zamkni telefon, za chvilku zazvoní.' : 'Server neodpovídá. Zkus to za chvíli.', { icon: 'bell', ms: 4000 });
+A['bell-set'] = k => { S.push[k] = S.push[k] ? 0 : 1; sfx('tap'); St.save(); A.bell(0, 0, 1); };
+A['bell-task'] = id => { const t = St.findTask(id); if (!t) return; t.bell = t.bell ? 0 : 1; sfx('tap'); St.save(); A.bell(0, 0, 1); };
 A.export = async () => {
   const f = new File([St.exportData()], `hrdina-dne-${St.today()}.json`, { type: 'application/json' });
   try { if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } S.backup = St.today(); St.save(); toast('Záloha hotová', { icon: 'check' }); } catch (e) { if (e.name !== 'AbortError') toast('Zálohu se nepodařilo uložit.', { icon: 'skull' }); }
 };
 A.import = () => { open(`${title('Obnovit ze zálohy')}<p>Současný postup se přepíše.</p><input type="file" id="imp" accept=".json,application/json,text/plain" hidden><button class="btn wide" data-a="imp-pick">Vybrat soubor</button>`, { label: 'Obnovit' }); $('#imp').onchange = async e => { try { St.importData(await e.target.files[0].text()); location.reload(); } catch (x) { toast(x instanceof SyntaxError ? 'Soubor nejde přečíst.' : x.message, { icon: 'skull' }); } }; };
 A['imp-pick'] = () => $('#imp').click();
-A.wipe = () => ask('Začít úplně znovu?', 'Smaže se hrdina, úkoly i historie.', 'Smazat vše', async () => { World.stop(); await St.wipe(); location.reload(); });
+A.wipe = () => ask('Začít úplně znovu?', 'Smaže se hrdina, úkoly i historie.', 'Smazat vše', async () => { World.stop(); await Promise.race([Push.turnOff(), new Promise(r => setTimeout(r, 3000))]); await St.wipe(); location.reload(); });
 export const howto = () => `<div class="steps">${[['check', 'Splň úkol. Hrdina dostane zkušenosti, coiny a lektvar.'], ['heart', 'Životy se samy nedoplní. Léčí lektvary a nový den.'], ['flag', 'Poraž náčelníka a otevře se další tábor.'], ['chest0', 'Splň všechno a vezmi si denní truhlu.']].map(([i, t]) => `<div><span class="ic">${ico(i, 3)}</span><p>${t}</p></div>`).join('')}</div>`;
 A.howto = () => open(`${title('Jak se hraje')}${howto()}<button class="btn green wide" data-a="close">Jasně</button>`, { label: 'Jak se hraje' });

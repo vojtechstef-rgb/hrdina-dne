@@ -7,6 +7,7 @@ import * as World from './world.js';
 import * as View from './view.js';
 import * as Scene from './scene.js';
 import * as Focus from './focus.js';
+import * as Push from './push.js';
 import { sfx, unlock, setSound, music } from './audio.js';
 import { $, esc, toast, soon, sheetOpen, closeSheet } from './ui.js';
 import { A, app, show, refresh, open, hud, badge, ico, pl, heroImg } from './core.js';
@@ -65,7 +66,8 @@ async function boot() {
   const known = await St.load(); Sp.buildMobs(); setSound(S.set.sound); await Promise.race([Promise.all(['20px Jersey', '20px Jersey10'].map(f => document.fonts.load(f, 'Aě'))), new Promise(r => setTimeout(r, 1500))]).catch(() => { }); St.onChange(refresh);
   if (known) { show('ukoly'); whatsNew(); newDay(); badge(); later(); const f = S.focus, t = f && St.findTask(f.id); if (f && !t) S.focus = null; else if (f) Focus.open(t, ok => focusEnd(t, ok)); } else onboard(0);
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let done = false; navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => document.hidden || r.update().catch(() => { }))).catch(() => { });
+    const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let done = false; navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => document.hidden || r.update().catch(() => { }))).catch(() => { }); Push.watch();
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'ukoly' && S?.name && !app.fighting && !Focus.active()) { closeSheet(); show('ukoly'); } }); // klepnutí na upozornění
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || done) return; done = true; if (Date.now() - t0 < 6000 && !World.isRunning() && !sheetOpen() && !app.fighting) return location.reload(); toast('Je tu nová verze.', { icon: 'star', btn: 'Načíst', act: () => { St.saveNow(); location.reload(); }, ms: 9000 }); });
   }
 }

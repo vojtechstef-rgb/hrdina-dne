@@ -15,12 +15,15 @@ export function fresh() {
     world: { zone: -1, x: 0, y: 0, prog: Array(8).fill(0), down: { day: '', list: [] } }, tower: 1,
     shop: { day: '', items: [], potions: 0 }, ach: {}, friends: [], focus: null,
     stats: { done: 0, good: 0, perfect: 0, kills: 0, deaths: 0, duels: 0, legend: 0, coins: 0, back: 0, focus: 0, mobs: {} }, set: { sound: 1, music: 0, badge: 0 }, seen: {},
+    push: { on: 0, am: 1, pm: 1, amAt: '08:00', pmAt: '20:00', srv: '' },
   };
 }
 // ---------- Uložení: localStorage a kopie v IndexedDB ----------
 let dbp;
 const db = () => (dbp ||= new Promise((ok, no) => { const q = indexedDB.open(KEY, 1); q.onupgradeneeded = () => { q.result.createObjectStore('photos', { keyPath: 'id' }); q.result.createObjectStore('kv'); }; q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }));
 const tx = async (store, mode, f) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction(store, mode), r = f(t.objectStore(store)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
+/** Uloží vedle hry věc, kterou čte i service worker. */
+export const keep = (k, v) => tx('kv', 'readwrite', s => s.put(v, k)).catch(() => { });
 const plain = o => o && typeof o === 'object' && !Array.isArray(o);
 function merge(a, b) { for (const k in b) if (plain(b[k]) && plain(a[k])) merge(a[k], b[k]); else a[k] = b[k]; return a; }
 /** Doplní do uložené hry vše, co v ní chybí. Výbava se nemíchá se startovní. */
@@ -152,7 +155,7 @@ export function untick(t) {
 }
 export function saveTask(d) {
   const old = d.id && findTask(d.id), { rep, ...t } = d; t.name = t.name.trim().slice(0, 60);
-  if (rep === 'once') { for (const k of ['days', 'target', 'from', 'to', 'after', 'medal', 'focus', 'archived']) delete t[k]; } else { delete t.due; delete t.done; delete t.r; t.days = [...t.days].sort(); }
+  if (rep === 'once') { for (const k of ['days', 'target', 'from', 'to', 'after', 'bell', 'medal', 'focus', 'archived']) delete t[k]; } else { delete t.at; delete t.due; delete t.done; delete t.r; t.days = [...t.days].sort(); }
   if (old && isTodo(old) === (rep === 'once')) Object.assign(old, t);
   else { if (old) removeTask(old); const n = { ...t, id: R.uid(), created: today() }; if (rep === 'once') S.todos.push({ due: '', ...n, done: '' }); else S.habits.push(n); }
   save();

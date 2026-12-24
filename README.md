@@ -4,7 +4,7 @@ Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Spln�
 
 - **Hrát:** https://vojtechstef-rgb.github.io/hrdina-dne/ (iPhone: Safari → Sdílet → Přidat na plochu)
 - **Bez závislostí:** čisté HTML, CSS a JavaScript. Grafika i zvuky vznikají v kódu.
-- **Data:** zůstávají jen v telefonu (localStorage a IndexedDB). Záloha: Úspěchy → Nastavení.
+- **Data:** zůstávají jen v telefonu (localStorage a IndexedDB). Záloha: Úspěchy → Nastavení. Se zapnutými upozorněními zná server jen jejich časy, texty jsou zašifrované.
 
 ## Jak hra funguje
 
@@ -12,6 +12,16 @@ Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Spln�
 - **Svět:** městečko a 8 map, na každé 6 očíslovaných táborů a boss. Náčelník tábora otevírá cestu dál.
 - **Výbava:** 10 míst a 8 materiálů, z každé mapy jiný. Kusy padají, vyrábí je kovář a dají se desetkrát vylepšit.
 - **Souboje:** denní boss, podzemí a aréna přátel přes kódy.
+
+## Upozornění do telefonu
+
+Webová aplikace se sama v daný čas neozve, musí ji vzbudit server. Tím je složka `server/`: malá služba pro [Cloudflare Workers](https://developers.cloudflare.com/workers/), které stačí plán zdarma.
+
+- **Kdy zvoní:** ráno přehled dne, večer jen když něco chybí a úkol v nastavený čas. Když se hra neotevírá, zvoní čím dál míň a po dvou týdnech ztichne.
+- **Soukromí:** texty si telefon šifruje sám pro sebe (RFC 8291). Server zná jen adresu telefonu a časy, po posledním zazvonění smaže obojí.
+- **Klíče:** server si je vytvoří sám při prvním spuštění, nic se nikam nevkládá.
+
+**Založení:** na [dash.cloudflare.com](https://dash.cloudflare.com) zvolit Workers & Pages → Create application → GitHub → tento repozitář, nechat název `hrdina-dne` a dát Deploy. Totéž z počítače udělá `npx wrangler deploy`. Výslednou adresu zapsat do `SERVER` v `js/push.js`. Dokud je prázdná, hra upozornění vůbec nenabízí. Kopie hry na jiné adrese potřebuje ještě změnit `GAME` ve `wrangler.jsonc`.
 
 ## Kde co je
 
@@ -25,6 +35,8 @@ Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Spln�
 | `js/tasks.js`, `js/play.js`, `js/fights.js`, `js/hero.js`, `js/wins.js` | pět záložek |
 | `js/shops.js`, `js/items.js`, `js/battle.js` | obchody, předměty, souboj jeden na jednoho |
 | `js/scene.js`, `js/focus.js`, `js/share.js`, `js/audio.js` | scéna nad úkoly, časovač, sdílení, zvuky |
+| `js/push.js`, `sw.js` | rozvrh a šifrování upozornění, jejich zobrazení a hra bez signálu |
+| `server/index.js`, `wrangler.jsonc` | server upozornění a jeho nastavení |
 | `tools/simulate.mjs` | simulace postupu na 100 dní: `node tools/simulate.mjs` |
 
 Testy: `node --test tests/*.test.mjs`. Každé nahrání do `main` hru otestuje a samo nasadí. Písmo Jersey je pod licencí OFL.

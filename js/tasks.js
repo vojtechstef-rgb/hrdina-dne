@@ -5,6 +5,7 @@ import * as St from './state.js';
 import { S } from './state.js';
 import * as Scene from './scene.js';
 import * as Focus from './focus.js';
+import * as Push from './push.js';
 import { sfx, haptic } from './audio.js';
 import { $, esc, title, toast, fly, soon, gainList } from './ui.js';
 import { A, views, show, open, ask, after, ico, pl, levelSoon, closeSheet } from './core.js';
@@ -23,7 +24,7 @@ function strip() {
 }
 const due = t => { const T = St.today(); return !t.due ? '' : t.due < T ? '<span class="hot">po termínu</span>' : t.due === T ? '' : t.due === R.addDays(T, 1) ? '<span>zítra</span>' : `<span>${dm(t.due)}</span>`; };
 function card(t) {
-  const todo = St.isTodo(t), done = St.isDone(t), n = St.countOf(t), tg = t.target || 1, st = todo ? 0 : St.habitStreak(t), meta = done ? '' : [t.after ? `<span class="cue">${esc(t.after)}</span>` : '', t.from ? R.inWindow(t) ? `<span class="ok">teď +20 %</span>` : `<span>${t.from}–${t.to}</span>` : '', todo ? due(t) : '', st > 1 ? `<span class="fire">${ico('flame', 1)}${st}</span>` : ''].join('');
+  const todo = St.isTodo(t), done = St.isDone(t), n = St.countOf(t), tg = t.target || 1, st = todo ? 0 : St.habitStreak(t), meta = done ? '' : [t.after ? `<span class="cue">${esc(t.after)}</span>` : '', t.from ? R.inWindow(t) ? `<span class="ok">teď +20 %</span>` : `<span>${Push.hour(t.from)}–${Push.hour(t.to)}</span>` : '', todo ? due(t) + (t.at && t.due >= St.today() ? `<span>${Push.hour(t.at)}</span>` : '') : '', Push.isOn() && Push.bellOf(t) ? ico('bell', 1) : '', st > 1 ? `<span class="fire">${ico('flame', 1)}${st}</span>` : ''].join('');
   return `<div class="panel task ${done ? 'done' : ''}" style="--cat:${R.ATTR[t.cat]?.color || '#c28569'}" data-id="${t.id}"><button class="ic" data-a="task:${t.id}" aria-label="Podrobnosti: ${esc(t.name)}">${ico(t.icon, done ? 2 : 3)}${t.medal >= 0 && !done ? ico('medal' + t.medal, 1, 'md') : ''}</button><button class="tx" data-a="task:${t.id}"><div class="nm">${esc(t.name)}</div>${meta ? `<div class="mt">${meta}</div>` : ''}</button><button class="tick" data-a="tick:${t.id}" aria-label="${done ? 'Vrátit zpět' : 'Splnit'}: ${esc(t.name)}" aria-pressed="${done}">${done ? ico('check', 2) : tg > 1 ? `<span class="part" style="height:${100 * n / tg}%"></span><span>${n}/${tg}</span>` : ''}</button></div>`;
 }
 const rank = t => St.isTodo(t) ? 1 : R.inWindow(t) ? 0 : t.from ? 2 : 1;
@@ -41,12 +42,15 @@ A.fire = () => { if (St.giftReady()) return A.gift(); Scene.cheer(); };
 A.off = () => { const on = St.habitsOn(); open(`${title('Jiné dny')}${S.habits.filter(h => !h.archived && !on.includes(h)).map(h => `<button class="row" data-a="task:${h.id}">${ico(h.icon, 3)}<span class="grow">${esc(h.name)}<br><span class="muted">${daysText(h.days)}</span></span></button>`).join('')}`); };
 
 // ---------- Splnění ----------
+let offered = 0;
+/** Upozornění se nabídnou jednou, po prvním povedeném dni a až po všech oslavách. */
+function offer() { if (offered || S.seen.bell || S.push.on || Push.support() !== 'ok' || Notification.permission === 'denied') return; offered = 1; soon(() => { S.seen.bell = 1; St.save(1); A.bell(); }, 3200); }
 const tag = (t, c) => `<b class="tag" style="background:${c}">${t}</b>`;
 function finish(t, r, el, wasGood) {
   if (r.partial) { sfx('part'); return after(); } sfx('done'); Scene.cheer(); const from = document.querySelector(`[data-a="tick:${t.id}"]`) || el; if (from?.isConnected) { fly(from, 'xp', 4, '.xpb'); fly(from, 'coin', 4, '#p-co'); if (r.potions) fly(from, 'potion', r.potions, '#p-po'); }
   toast('', { html: gainList(r).map(([i, n]) => `<span>${ico(i, 1)}+${n}</span>`).join('') + (r.back ? tag('návrat', '#8a3fc4') : r.focus ? tag('soustředění', '#2a6fc0') : r.onTime ? tag('včas', '#2f8a34') : ''), tag: 'r', ms: 2400 });
   if (!wasGood && St.todayGood()) setTimeout(() => toast(`Série ${pl(St.streakNow(), 'den', 'dny', 'dní')}`, { icon: 'flame', color: '#ffd98a' }), 1300);
-  if (r.medal !== null) soon(() => medal(t, r.medal), 900); levelSoon(r); after(); requestAnimationFrame(() => requestAnimationFrame(() => { document.querySelector(`.task[data-id="${t.id}"] .tick`)?.classList.add('pop'); if (St.chest().ready) $('#main').scrollTo({ top: 0, behavior: 'smooth' }); }));
+  if (r.medal !== null) soon(() => medal(t, r.medal), 900); levelSoon(r); if (St.todayGood()) offer(); after(); requestAnimationFrame(() => requestAnimationFrame(() => { document.querySelector(`.task[data-id="${t.id}"] .tick`)?.classList.add('pop'); if (St.chest().ready) $('#main').scrollTo({ top: 0, behavior: 'smooth' }); }));
 }
 A.tick = (id, el) => { const t = St.findTask(id); if (!t) return; haptic(); if (St.isDone(t)) return ask('Vrátit zpět?', 'Odměna se odečte.', 'Vrátit', () => { St.untick(t); sfx('undo'); }); const g = St.todayGood(), r = St.tick(t); if (r) finish(t, r, el, g); };
 A.minus = id => { const t = St.findTask(id); if (t) St.untick(t); closeSheet(); after(); };
@@ -72,8 +76,8 @@ A.remove = id => { const t = St.findTask(id); if (t) ask('Smazat úkol?', St.isT
 
 // ---------- Nový úkol a úprava ----------
 let ed = null; const ALL = [0, 1, 2, 3, 4, 5, 6];
-A.new = () => { ed = { name: '', icon: 'star', diff: 2, rep: 'day', days: ALL, when: 'today', due: St.today(), target: 1, from: '', to: '', after: '' }; form(); };
-A.edit = id => { const t = St.findTask(id); if (!t) return; const T = St.today(), todo = St.isTodo(t); ed = { days: ALL, target: 1, from: '', to: '', after: '', ...t, own: 1, rep: todo ? 'once' : t.days.length === 7 ? 'day' : 'days', when: !todo || t.due === T ? 'today' : !t.due ? 'any' : t.due === R.addDays(T, 1) ? 'tom' : 'date', due: t.due || T, more: !!(t.from || t.after || t.target > 1) }; form(); };
+A.new = () => { ed = { name: '', icon: 'star', diff: 2, rep: 'day', days: ALL, when: 'today', due: St.today(), at: '', target: 1, from: '', to: '', bell: 0, after: '' }; form(); };
+A.edit = id => { const t = St.findTask(id); if (!t) return; const T = St.today(), todo = St.isTodo(t); ed = { days: ALL, at: '', target: 1, from: '', to: '', bell: 0, after: '', ...t, own: 1, rep: todo ? 'once' : t.days.length === 7 ? 'day' : 'days', when: !todo || t.due === T ? 'today' : !t.due ? 'any' : t.due === R.addDays(T, 1) ? 'tom' : 'date', due: t.due || T, more: !!(t.from || t.after || t.target > 1) }; form(); };
 const seg = (k, v, o, cls = '') => `<div class="seg ${cls}">${o.map(([i, n]) => `<button class="${i === v ? 'on' : ''}" data-a="e:${k}:${i}">${n}</button>`).join('')}</div>`;
 function form(keep) {
   const e = ed, s = R.coinScale(St.level()), fresh = !e.id;
@@ -81,20 +85,22 @@ function form(keep) {
   ${e.icons ? `<div class="icons">${Sp.HABIT_ICONS.map(i => `<button class="${i === e.icon ? 'on' : ''}" data-a="e:icon:${i}" aria-label="Ikona ${i}">${ico(i, 2)}</button>`).join('')}</div>` : ''}
   ${fresh && !e.name ? `<div class="chipsx">${R.TEMPLATES.map((t, i) => S.habits.some(h => h.name === t[0] && !h.archived) ? '' : `<button data-a="tpl:${i}">${ico(t[1], 2)}${t[0]}</button>`).join('')}</div>` : ''}
   ${seg('rep', e.rep, [['once', 'Jednou'], ['day', 'Každý den'], ['days', 'Některé dny']])}
-  ${e.rep === 'once' ? seg('when', e.when, [['today', 'Dnes'], ['tom', 'Zítra'], ['any', 'Kdykoli'], ['date', ico('cal', 2)]], 'sub') + (e.when === 'date' ? `<input type="date" id="e-due" value="${e.due}" min="${St.today()}" aria-label="Datum">` : '') : e.rep === 'days' ? `<div class="seg sub">${R.DAYS.map((d, i) => `<button class="${e.days.includes(i) ? 'on' : ''}" data-a="e:day:${i}">${d}</button>`).join('')}</div>` : ''}
+  ${e.rep === 'once' ? seg('when', e.when, [['today', 'Dnes'], ['tom', 'Zítra'], ['any', 'Kdykoli'], ['date', ico('cal', 2)]], 'sub') + (e.when === 'date' ? `<input type="date" id="e-due" value="${e.due}" min="${St.today()}" aria-label="Datum">` : '') + (e.when !== 'any' && Push.support() ? `<div class="row"><button class="row grow" data-a="e:rem"><span class="grow">Upozornit</span>${e.at ? '' : '<span class="sw"></span>'}</button>${e.at ? `<input type="time" id="e-at" class="tm" value="${e.at}" aria-label="V kolik upozornit"><button class="swb" data-a="e:rem" aria-label="Neupozorňovat"><span class="sw on"></span></button>` : ''}</div>` : '') : e.rep === 'days' ? `<div class="seg sub">${R.DAYS.map((d, i) => `<button class="${e.days.includes(i) ? 'on' : ''}" data-a="e:day:${i}">${d}</button>`).join('')}</div>` : ''}
   ${seg('diff', e.diff, [1, 2, 3].map(d => [d, `<b>${R.DIFF[d].name}</b><span class="gn">${ico('xp', 1)}${R.DIFF[d].xp} ${ico('coin', 1)}${Math.round(R.DIFF[d].coins * s)} ${ico('potion', 1)}${R.DIFF[d].potions}</span>`]), 'diff')}
-  ${e.rep === 'once' ? '' : e.more ? `<div class="row"><span class="grow">Kolikrát denně</span><button class="btn plain sq" data-a="e:n:-1" aria-label="Méně">−</button><b class="cnt">${e.target}×</b><button class="btn plain sq" data-a="e:n:1" aria-label="Více">+</button></div><button class="row" data-a="e:win"><span class="grow">Ve stejný čas <span class="muted">+20 %</span></span><span class="sw ${e.from ? 'on' : ''}"></span></button>${e.from ? `<div class="row"><input type="time" id="e-from" value="${e.from}" aria-label="Od"><span>–</span><input type="time" id="e-to" value="${e.to}" aria-label="Do"></div>` : ''}<input type="text" id="e-after" maxlength="40" value="${esc(e.after)}" placeholder="Po čem? Třeba po ranní kávě" autocomplete="off" enterkeyhint="done" aria-label="Po čem to uděláš">` : `<button class="more in" data-a="e:more">Počet, čas…</button>`}
+  ${e.rep === 'once' ? '' : e.more ? `<div class="row"><span class="grow">Kolikrát denně</span><button class="btn plain sq" data-a="e:n:-1" aria-label="Méně">−</button><b class="cnt">${e.target}×</b><button class="btn plain sq" data-a="e:n:1" aria-label="Více">+</button></div><button class="row" data-a="e:win"><span class="grow">Ve stejný čas <span class="muted">+20 %</span></span><span class="sw ${e.from ? 'on' : ''}"></span></button>${e.from ? `<div class="row"><input type="time" id="e-from" value="${e.from}" aria-label="Od"><span>–</span><input type="time" id="e-to" value="${e.to}" aria-label="Do"></div>${Push.support() ? `<button class="row" data-a="e:bell"><span class="grow">Upozornit na začátku</span><span class="sw ${e.bell ? 'on' : ''}"></span></button>` : ''}` : ''}<input type="text" id="e-after" maxlength="40" value="${esc(e.after)}" placeholder="Po čem? Třeba po ranní kávě" autocomplete="off" enterkeyhint="done" aria-label="Po čem to uděláš">` : `<button class="more in" data-a="e:more">Počet, čas…</button>`}
   <button class="btn green wide" data-a="e-save">${fresh ? 'Přidat' : 'Uložit'}</button>${fresh ? '' : `<button class="btn plain wide" data-a="remove:${e.id}">Smazat</button>`}`, { label: 'Úkol', keep });
   const n = $('#e-name'); n.oninput = () => { if (e.own) return; const g = R.guessIcon(n.value) || 'star'; if (g !== e.icon) { e.icon = g; $('.pickic').innerHTML = ico(g, 3); } }; n.onkeydown = q => { if (q.key === 'Enter') n.blur(); };
 }
-const pull = () => { ed.name = $('#e-name').value.trim(); for (const k of ['due', 'from', 'to', 'after']) { const i = $('#e-' + k); if (i) ed[k] = i.value.trim(); } };
+const pull = () => { ed.name = $('#e-name').value.trim(); for (const k of ['due', 'at', 'from', 'to', 'after']) { const i = $('#e-' + k); if (i) ed[k] = i.value.trim(); } };
 A.e = v => {
-  pull(); const [k, x] = v.split(':'), e = ed, i = +x; if (k === 'icons') e.icons = !e.icons; else if (k === 'icon') { e.icon = x; e.own = 1; e.icons = 0; } else if (k === 'rep') { e.rep = x; if (x === 'days' && e.days.length === 7) e.days = [0, 1, 2, 3, 4]; } else if (k === 'when') e.when = x; else if (k === 'day') e.days = e.days.includes(i) ? e.days.filter(d => d !== i) : [...e.days, i].sort(); else if (k === 'diff') e.diff = i; else if (k === 'n') e.target = R.clamp(e.target + i, 1, 30); else if (k === 'more') e.more = 1; else if (k === 'win') { if (e.from) e.from = e.to = ''; else { e.from = '07:00'; e.to = '09:00'; } } sfx('tap'); form(1);
+  pull(); const [k, x] = v.split(':'), e = ed, i = +x; if (k === 'icons') e.icons = !e.icons; else if (k === 'icon') { e.icon = x; e.own = 1; e.icons = 0; } else if (k === 'rep') { e.rep = x; if (x === 'days' && e.days.length === 7) e.days = [0, 1, 2, 3, 4]; } else if (k === 'when') e.when = x; else if (k === 'day') e.days = e.days.includes(i) ? e.days.filter(d => d !== i) : [...e.days, i].sort(); else if (k === 'diff') e.diff = i; else if (k === 'n') e.target = R.clamp(e.target + i, 1, 30); else if (k === 'more') e.more = 1; else if (k === 'win') { if (e.from) e.from = e.to = ''; else { e.from = '07:00'; e.to = '09:00'; e.bell = 1; } } else if (k === 'bell') e.bell = e.bell ? 0 : 1; else if (k === 'rem') e.at = e.at ? '' : e.when === 'today' ? `${String(Math.min(23, new Date().getHours() + 1)).padStart(2, '0')}:00` : '09:00'; sfx('tap'); form(1);
 };
 A.tpl = i => { const [name, icon, diff, , , target] = R.TEMPLATES[i]; Object.assign(ed, { name, icon, diff, target: target || 1, own: 1, more: target > 1 }); sfx('tap'); form(1); };
 A['e-save'] = () => {
   pull(); const e = ed, T = St.today(); if (!e.name) { toast('Napiš, co chceš dělat.', { icon: 'edit' }); return $('#e-name').focus(); } if (e.rep === 'days' && !e.days.length) return toast('Vyber aspoň jeden den.', { icon: 'cal' }); if (e.from && !e.to) e.to = '23:59';
-  St.saveTask({ id: e.id, rep: e.rep, name: e.name, icon: e.icon, cat: R.ICON_CAT[e.icon] || 'kaz', diff: e.diff, target: e.target, from: e.from, to: e.to, after: e.after, days: e.rep === 'day' ? ALL : e.days, due: { any: '', today: T, tom: R.addDays(T, 1), date: e.due }[e.when] }); closeSheet(); sfx('part'); after();
+  St.saveTask({ id: e.id, rep: e.rep, name: e.name, icon: e.icon, cat: R.ICON_CAT[e.icon] || 'kaz', diff: e.diff, target: e.target, from: e.from, to: e.to, bell: e.from && e.bell ? 1 : 0, after: e.after, at: e.when === 'any' ? '' : e.at, days: e.rep === 'day' ? ALL : e.days, due: { any: '', today: T, tom: R.addDays(T, 1), date: e.due }[e.when] }); closeSheet(); sfx('part'); after();
+  const hm = e.rep !== 'once' ? e.bell && e.from : e.when !== 'any' && e.at, w = hm && Push.support(); if (!w) return;
+  if (e.rep === 'once' && e.when === 'today' && Push.when(T, hm) < Date.now()) toast('Ten čas už dnes minul.', { icon: 'bell' }); else if (Push.isOn()) toast(`Zazvoní ${Push.atHour(hm)}`, { icon: 'bell' }); else if (w === 'install') A.bell(); else toast('Upozornění jsou vypnutá.', { icon: 'bell', btn: 'Zapnout', act: () => A['bell-on'](), ms: 6000 });
 };
 
 // ---------- Časovač ----------

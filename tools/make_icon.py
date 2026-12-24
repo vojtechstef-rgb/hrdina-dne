@@ -28,3 +28,10 @@ for x,y in check:
 for n in (180,192,512):
     k=(n+19)//20
     im.resize((20*k,20*k),Image.NEAREST).crop((0,0,20*k,20*k)).resize((n,n),Image.NEAREST if n==180 else Image.LANCZOS).save(f'icons/icon-{n}.png')
+# Jednobarevný zvonek do stavového řádku Androidu (iPhone použije ikonu aplikace).
+bell = [".....w.....","....www....","...wwwww...","..wwwwwww..","..wwwwwww..","..wwwwwww..","..wwwwwww..",".wwwwwwwww.",".wwwwwwwww.","wwwwwwwwwww","wwwwwwwwwww","...........","....www....",".....w....."]
+b=Image.new('RGBA',(16,16),(255,255,255,0))
+for y,row in enumerate(bell):
+    for x,c in enumerate(row):
+        if c=='w': b.putpixel((x+2,y+1),(255,255,255,255))
+b.resize((96,96),Image.NEAREST).save('icons/zvonek.png')

@@ -1,0 +1,10 @@
+// Server upozornění (Cloudflare Workers, plán zdarma). Co dělá a jak se zakládá, je v README.
+{
+  "name": "hrdina-dne",
+  "main": "server/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": { "GAME": "https://vojtechstef-rgb.github.io/hrdina-dne/" },
+  "durable_objects": { "bindings": [{ "name": "BELL", "class_name": "Bell" }, { "name": "KEYS", "class_name": "Keys" }] },
+  "exports": { "Bell": { "type": "durable-object", "storage": "sqlite" }, "Keys": { "type": "durable-object", "storage": "sqlite" } }
+}

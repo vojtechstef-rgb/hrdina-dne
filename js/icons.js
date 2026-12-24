@@ -1018,4 +1018,18 @@ bhbbhbyhb
 bhbbhbbhb
 bhbbhbbhb
 bhhhhhhhb`, { b: '#7a4b30', h: '#b07840', y: '#ffc83d' }],
+  bell: [`
+.....y.....
+....yyy....
+...yhhyy...
+..yhhyyyy..
+..yhyyyyy..
+..yhyyyyo..
+..yhyyyyo..
+.yhhyyyyyo.
+.yhyyyyyyo.
+yhhyyyyyyoo
+oooooooooo.
+....bbb....
+.....b.....`, { y: '#ffc83d', h: '#fff3b0', o: '#c98a24', b: '#8a5238' }],
 });

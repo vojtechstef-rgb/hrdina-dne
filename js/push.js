@@ -2,7 +2,7 @@
 import * as R from './rules.js';
 import * as St from './state.js';
 /** Adresa serveru. Prázdná = hra upozornění vůbec nenabízí. */
-export const SERVER = '';
+export const SERVER = 'https://hrdina-dne.plant-stocking-8a6.workers.dev';
 const pl = R.plural, utf = s => new TextEncoder().encode(s), join = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 

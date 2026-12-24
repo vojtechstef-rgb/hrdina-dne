@@ -32,6 +32,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Testy pravidel
         run: node --test tests/*.test.mjs
+      - name: Odpovídá server upozornění? (nasazení nezastaví)
+        run: |
+          S=$(grep -oP "SERVER = '\K[^']+" js/push.js || true); [ -z "$S" ] && exit 0
+          K=$(curl -s -m 20 -H "Origin: https://${GITHUB_REPOSITORY_OWNER}.github.io" "$S/key" || true)
+          if [ ${#K} -eq 87 ]; then echo "Server upozornění odpovídá."; else echo "::warning::Server upozornění $S neodpovídá."; fi
       - uses: actions/configure-pages@v5
       - run: sed -i "s/__BUILD__/${GITHUB_SHA::10}/" sw.js && rm -rf tools tests server wrangler.jsonc
       - uses: actions/upload-pages-artifact@v3

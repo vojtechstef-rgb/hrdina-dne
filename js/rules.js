@@ -75,7 +75,7 @@ export const TIERS = [
   { adj: F('Obsidiánový', 'Obsidiánová', 'Obsidiánové'), mat: 'Obsidián', ilvl: 49, lv: 45 }, { adj: F('Hvězdný', 'Hvězdná', 'Hvězdné'), mat: 'Hvězdný prach', ilvl: 56, lv: 52 },
 ];
 export const RAR = [
-  { name: 'Obyčejný', color: '#b3aca0', ink: '#7a5f62', m: 1 }, { name: 'Povedený', color: '#4db84a', ink: '#2f8a34', m: 1.12 }, { name: 'Vzácný', color: '#3b8fe8', ink: '#2a6fc0', m: 1.26 },
+  { name: 'Obyčejný', color: '#b3aca0', ink: '#3b2836', m: 1 }, { name: 'Povedený', color: '#4db84a', ink: '#2f8a34', m: 1.12 }, { name: 'Vzácný', color: '#3b8fe8', ink: '#2a6fc0', m: 1.26 },
   { name: 'Epický', color: '#a259d9', ink: '#8a3fc4', m: 1.42 }, { name: 'Legendární', color: '#f08a24', ink: '#b8610f', m: 1.6 }];
 /** Vzácnější kusy padají až na dalších mapách. Legenda je otázka týdnů, ne prvního dne. */
 export const maxRarity = tier => tier <= 1 ? 2 : tier === 2 ? 3 : 4;
@@ -200,7 +200,7 @@ export const mobStats = (lv, g = gearAt(lv)) => { const q = ref(lv, g); return {
 /** Rozdíl úrovní: na silnější příšery míň platí tvoje rány a jejich víc bolí. */
 export const edge = (hero, mob) => ({ deal: clamp(1 - .07 * (mob - hero), .3, 1.2), take: clamp(1 + .1 * (mob - hero), .5, 2.6) });
 /** Náčelníci a bossové: touch = obyčejná rána zblízka, spec = ohlášený útok, kterému se dá uhnout. Kdo uhýbá, ušetří asi polovinu životů. */
-export const CHIEF = { hp: 6.4, dmg: 1.25, touch: .5, spec: 1.32, xp: 8, first: 20 }, BOSS = { hp: 18, dmg: 1.4, touch: .6, spec: 1.35, xp: 80 };
+export const CHIEF = { hp: 6.4, dmg: 1.35, touch: .5, spec: 1.45, xp: 8, first: 20 }, BOSS = { hp: 18, dmg: 1.4, touch: .6, spec: 1.35, xp: 80 };
 /** Slabé příšery skoro nic nedají: vyplatí se jen ty, které hrdinovi stačí. */
 const worth = (lv, hero, a) => a[hero - lv <= 2 ? 0 : hero - lv <= 4 ? 1 : 2];
 export const mobXp = (lv, hero) => worth(lv, hero, [1, .4, 0]);

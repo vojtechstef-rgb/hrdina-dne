@@ -114,7 +114,7 @@ const after = (t, f) => w.later.push({ t, f });
 function hurtMob(m, mult = 1, src = w.hero) {
   if (m.dead) return; if (m.st === 'sleep') wake(m); const h = w.hero, s = w.stats, e = R.edge(s.level, m.lv), crit = rnd() < s.crit, d = Math.max(1, Math.round(s.atk * mult * (.9 + rnd() * .2) * (crit ? s.critDmg : 1) * e.deal));
   m.hp -= d; m.hit = .12; m.prov = true; if (m.st === 'idle' || m.st === 'back') { m.st = 'chase'; if (m.pack) for (const o of w.act) if (o !== m && o.id === m.id && o.st === 'idle' && dist(o, m) < 90) o.st = 'chase'; }
-  const a = angle(src, m), k = (m.boss ? 10 : m.chief || m.spd < 30 ? 34 : crit ? 150 : 90) * (src === h ? w.hold.push : .5); m.kx = Math.cos(a) * k; m.ky = Math.sin(a) * k;
+  const a = angle(src, m), far = m.k > 1 && Math.hypot(m.x - m.hx, m.y - m.hy) > 40 && Math.cos(a) * (m.x - m.hx) + Math.sin(a) * (m.y - m.hy) > 0, k = far ? 0 : (m.boss ? 10 : m.chief || m.spd < 30 ? 26 : crit ? 150 : 90) * (src === h ? w.hold.push : .5); m.kx = Math.cos(a) * k; m.ky = Math.sin(a) * k;
   text(m.x, m.y - m.r * 1.2 - 4, d, crit ? '#ffd23e' : e.deal < .8 ? '#c9c3d4' : '#fff6e0', crit ? 1 : 0); sfx(crit ? 'crit' : 'hit'); if (crit) { w.shake = Math.max(w.shake, 2.5); w.freeze = .045; }
   burst(m.x, m.y - 6, ['#fff6e0', '#ffd23e'], 3, 50); if (m.hp <= 0) kill(m);
 }
@@ -167,7 +167,7 @@ function update(dt) {
   if (h.dead) { h.dead -= dt; if (h.dead <= 0) { h.dead = .01; go(-1, undefined, () => hooks.died()); } fx(dt); return; }
   dayT += dt; if (dayT > 8) { dayT = 0; if (w.day !== St.today()) { populate(); hooks.hud(); } if (w.zone < 0 && !built.has(townKey())) enter(-1, [h.x, h.y]); }
   w.act = w.mobs.filter(m => !m.dead && Math.abs(m.x - h.x) < 230 && Math.abs(m.y - h.y) < 300); let gone = false;
-  for (const m of w.mobs) if (m.dead) { m.dead += dt; if (!m.resp) gone ||= m.dead > 2; else if (m.dead > m.resp && Math.hypot(m.hx - h.x, m.hy - h.y) > 230) Object.assign(m, mobAt(m.s), { prov: false, resp: 0, stuck: 0 }); } if (gone) w.mobs = w.mobs.filter(m => m.resp || m.dead <= 2);
+  for (const m of w.mobs) if (m.dead) { m.dead += dt; if (!m.resp) gone ||= m.dead > 2; else if (m.dead > m.resp && Math.hypot(m.hx - h.x, m.hy - h.y) > 230) Object.assign(m, mobAt(m.s), { prov: false, resp: 0, stuck: 0 }); } else if (m.k > 1) { const near = w.act.includes(m); if (!near) { if (w.foe === m) w.foe = null; if (m.st !== 'sleep') Object.assign(m, { x: m.hx, y: m.hy, st: 'sleep', out: 0, stuck: 0 }); } if (m.hp < m.max && (m.st === 'sleep' || m.st === 'home')) m.hp = Math.min(m.max, m.hp + m.max * .08 * dt); } if (gone) w.mobs = w.mobs.filter(m => m.resp || m.dead <= 2);
   // pohyb hrdiny
   let dx = input.dx, dy = input.dy; if (dx || dy) { if (input.auto) { input.auto = false; hooks.auto(); } } else if (input.auto) [dx, dy] = autopilot(dt); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } h.moving = l > .12;
   if (h.dash > 0) { h.dash -= dt; for (let i = 0; i < 3; i++) move(h, Math.cos(h.da) * 260 * dt / 3, Math.sin(h.da) * 260 * dt / 3); w.ghosts.push({ x: h.x, y: h.y, k: h.dir + 'a', t: .25 }); }
@@ -202,7 +202,7 @@ function fx(dt) {
 }
 
 // ---------- Chování příšer ----------
-function flinch(m, dt) { m.hit = Math.max(0, m.hit - dt); m.cd = Math.max(0, m.cd - dt); m.ph += dt; m.lunge = Math.max(0, (m.lunge || 0) - dt); if (Math.abs(m.kx) + Math.abs(m.ky) > 4) { move(m, m.kx * dt, m.ky * dt, 5); m.kx *= .86; m.ky *= .86; } }
+function flinch(m, dt) { m.hit = Math.max(0, m.hit - dt); m.cd = Math.max(0, m.cd - dt); m.ph += dt; m.lunge = Math.max(0, (m.lunge || 0) - dt); if (Math.abs(m.kx) + Math.abs(m.ky) > 4) { move(m, m.kx * dt, m.ky * dt, 5); const f = .86 ** (dt * 60); m.kx *= f; m.ky *= f; } }
 function ai(m, dt) {
   const h = w.hero; flinch(m, dt); const d = dist(m, h), a = angle(m, h), home = Math.hypot(m.x - m.hx, m.y - m.hy), meek = m.ai === 'calm' || R.danger(m.lv, w.stats.level) === 0; m.see = Math.max(0, (m.see || 0) - dt);
   if (m.st === 'idle') { m.t -= dt; if (m.t <= 0) { m.t = 1 + rnd() * 2; m.go = rnd() < .55 ? (home > 30 ? Math.atan2(m.hy - m.y, m.hx - m.x) : rnd() * TAU) : null; } if (m.go != null) step1(m, m.go, m.spd * .35, dt); if (!meek && d < 62 && h.inv < 1) { m.st = 'chase'; m.see = .55; } }
@@ -223,8 +223,9 @@ const shot = (m, a, v, d = m.dmg) => w.shots.push({ x: m.x + Math.cos(a) * 8, y:
 function brute(b, dt) {
   const h = w.hero, d = dist(b, h), a = angle(b, h), hard = b.hp < b.max * .4; flinch(b, dt);
   if (b.st === 'sleep') { if (d < b.see && h.inv < 1) wake(b); return; }
-  if (b.st === 'home') { if (Math.hypot(b.x - b.hx, b.y - b.hy) < 6 || (b.stuck || 0) > 2) { b.x = b.hx; b.y = b.hy; b.st = 'sleep'; b.hp = b.max; b.prov = false; b.stuck = 0; } else step1(b, Math.atan2(b.hy - b.y, b.hx - b.x), 70, dt); return; }
-  if (Math.hypot(h.x - b.hx, h.y - b.hy) > b.leash) { b.st = 'home'; if (w.foe === b) w.foe = null; return; } b.t -= dt;
+  const away = Math.hypot(h.x - b.hx, h.y - b.hy);
+  if (b.st === 'home') { if (d < 64 && away < b.leash - 40) { b.st = 'chase'; b.t = 1; b.out = 0; w.foe = b; } else if (Math.hypot(b.x - b.hx, b.y - b.hy) < 6 || (b.stuck || 0) > 2) { b.x = b.hx; b.y = b.hy; b.st = 'sleep'; b.prov = false; b.stuck = 0; } else step1(b, Math.atan2(b.hy - b.y, b.hx - b.x), 70, dt); return; }
+  b.out = away > b.leash ? (b.out || 0) + dt : 0; if (b.out > 1.6) { b.st = 'home'; b.out = 0; if (w.foe === b) w.foe = null; return; } b.t -= dt;
   if (b.st === 'charge') { b.ct -= dt; for (let i = 0; i < 2; i++) move(b, Math.cos(b.ca) * 200 * dt / 2, Math.sin(b.ca) * 200 * dt / 2, 8); w.parts.push({ x: b.x, y: b.y, vx: 0, vy: -10, t: .4, col: w.map.L.p[2], s: 2 }); if (d < b.r + 8) hurtHero(b.dmg * 1.3 * b.spec, b); if (b.ct <= 0) { b.st = 'chase'; b.t = b.every * .55; } return; }
   if (b.st === 'aim') { if (b.t <= 0) { b.st = 'charge'; b.ct = b.boss ? .65 : .5; sfx('skill'); } return; }
   if (b.st === 'cast') { if (b.t <= 0) { const n = b.boss ? hard ? 14 : 10 : hard ? 9 : 7, o = b.boss ? rnd() * TAU : a; for (let i = 0; i < n; i++) shot(b, o + i / n * TAU, 72, b.dmg * .8 * b.spec); sfx('skill'); b.st = 'chase'; b.t = b.every * (hard ? .7 : 1); } return; }

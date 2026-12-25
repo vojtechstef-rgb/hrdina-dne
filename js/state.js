@@ -1,7 +1,10 @@
 // Stav hry, ukládání v telefonu a všechny akce, které stav mění.
 import * as R from './rules.js';
-const KEY = 'hrdina-dne';
+const KEY = 'hrdina-dne', TRIAL = KEY + '-zk', MODE = KEY + '-hra';
 export let S = null;
+/** Zkušební hra má vlastní uložení. Která hra se otevře, se rozhodne jednou při startu a do té druhé se pak už nezapisuje. */
+let trial = false, closed = false;
+export const inTrial = () => trial;
 const subs = new Set();
 export const onChange = f => subs.add(f);
 let timer = 0;
@@ -23,7 +26,7 @@ let dbp;
 const db = () => (dbp ||= new Promise((ok, no) => { const q = indexedDB.open(KEY, 1); q.onupgradeneeded = () => { q.result.createObjectStore('photos', { keyPath: 'id' }); q.result.createObjectStore('kv'); }; q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }));
 const tx = async (store, mode, f) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction(store, mode), r = f(t.objectStore(store)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
 /** Uloží vedle hry věc, kterou čte i service worker. */
-export const keep = (k, v) => tx('kv', 'readwrite', s => s.put(v, k)).catch(() => { });
+export const keep = async (k, v) => { if (!trial) await tx('kv', 'readwrite', s => s.put(v, k)).catch(() => { }); };
 const plain = o => o && typeof o === 'object' && !Array.isArray(o);
 function merge(a, b) { for (const k in b) if (plain(b[k]) && plain(a[k])) merge(a[k], b[k]); else a[k] = b[k]; return a; }
 /** Doplní do uložené hry vše, co v ní chybí. Výbava se nemíchá se startovní. */
@@ -71,8 +74,13 @@ export function migrate(o) {
   s.focus = null; delete s.seen.move; s.seen.v1 = today; return s;
 }
 const upgradeSave = d => (d.v || 1) < 2 ? migrate(d) : d.v < 3 ? migrate3(migrate2(d)) : d.v < 4 ? migrate3(d) : adopt(d);
+/** Rozehraná zkušební hra, nebo null. */
+export function savedTrial() { try { const d = JSON.parse(localStorage.getItem(TRIAL)); return d?.trial && d.name ? d : null; } catch { return null; } }
+/** Přepne na zkušební hru d, bez ní zpátky na opravdovou. Platí po novém načtení stránky, do té doby už se nic neukládá. */
+export function switchTo(d) { saveNow(); if (d) { localStorage.setItem(TRIAL, JSON.stringify({ ...d, trial: { ...d.trial, on: R.dayKey() } })); localStorage.setItem(MODE, 'zk'); } else localStorage.removeItem(MODE); closed = true; }
 export async function load() {
-  let raw = null;
+  trial = closed = false; let raw = null;
+  try { if (localStorage.getItem(MODE)) { const d = savedTrial(); if (d?.trial.on === R.dayKey()) { trial = true; S = adopt(d); return true; } localStorage.removeItem(MODE); } } catch { } // další den se zase otevře opravdová hra
   try { raw = localStorage.getItem(KEY); } catch { }
   if (!raw) try { raw = await tx('kv', 'readonly', s => s.get('state')); } catch { }
   let data = null; try { data = raw && JSON.parse(raw); } catch { }
@@ -83,14 +91,15 @@ export async function load() {
   navigator.storage?.persist?.().catch(() => { });
   return !!data?.name;
 }
-export function saveNow() { clearTimeout(timer); timer = 0; if (!S) return; const raw = JSON.stringify(S); try { localStorage.setItem(KEY, raw); } catch { } tx('kv', 'readwrite', s => s.put(raw, 'state')).catch(() => { }); }
+export function saveNow() { clearTimeout(timer); timer = 0; if (!S || closed) return; const raw = JSON.stringify(S); try { localStorage.setItem(trial ? TRIAL : KEY, raw); } catch { } keep('state', raw); }
 export function save(quiet) { if (!timer) timer = setTimeout(saveNow, 400); if (!quiet) for (const f of subs) f(); }
-export async function wipe() { clearTimeout(timer); timer = 0; S = null; for (const k of [KEY, KEY + '-v1', KEY + '-v2', KEY + '-v3']) try { localStorage.removeItem(k); } catch { } try { await tx('kv', 'readwrite', s => s.clear()); await tx('photos', 'readwrite', s => s.clear()); } catch { } }
+export async function wipe() { clearTimeout(timer); timer = 0; S = null; for (const k of [KEY, KEY + '-v1', KEY + '-v2', KEY + '-v3', TRIAL, MODE]) try { localStorage.removeItem(k); } catch { } try { await tx('kv', 'readwrite', s => s.clear()); await tx('photos', 'readwrite', s => s.clear()); } catch { } }
 export const exportData = () => JSON.stringify({ app: 'hrdina-dne', at: new Date().toISOString(), state: S });
 export function importData(text) { const d = JSON.parse(text); if (d.app !== 'hrdina-dne' || !d.state?.name || !Array.isArray(d.state.habits)) throw new Error('Tohle není záloha Hrdiny dne.'); S = upgradeSave(d.state); mend(); saveNow(); }
 
 // ---------- Úkoly: opakované (habits) i jednorázové (todos) ----------
-export const today = () => R.dayKey();
+/** Ve zkušební hře jde den přeskočit. */
+export const today = () => R.dayKey(Date.now() + (S?.trial?.day || 0) * 864e5);
 export const dayLog = (k = today()) => (S.log[k] ||= { h: {}, n: 0 });
 export const isTodo = t => !t.days;
 export const isOn = (h, k) => h.created <= k && (!h.archived || k < h.archived) && h.days.includes(R.dow(k));

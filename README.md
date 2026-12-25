@@ -4,6 +4,7 @@ Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Spln�
 
 - **Hrát:** https://vojtechstef-rgb.github.io/hrdina-dne/ (iPhone: Safari → Sdílet → Přidat na plochu)
 - **Bez závislostí:** čisté HTML, CSS a JavaScript. Grafika i zvuky vznikají v kódu.
+- **Zkušební hra:** Úspěchy → Nastavení → Kód, slovo `LEGENDA`. Hrdina na libovolné mapě nebo po dohrání, v obvyklé, epické i legendární výbavě. Jde v ní přeskočit den i tábor. Má vlastní uložení, opravdové hry se nedotkne, a druhý den se zase otevře ta opravdová.
 - **Data:** zůstávají jen v telefonu (localStorage a IndexedDB). Záloha: Úspěchy → Nastavení. Se zapnutými upozorněními zná server jen jejich časy, texty jsou zašifrované.
 
 ## Jak hra funguje

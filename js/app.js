@@ -16,6 +16,7 @@ import './shops.js';
 import './fights.js';
 import './play.js';
 import './wins.js';
+import { banner } from './lab.js';
 import { lookForm, lookTo } from './hero.js';
 
 // ---------- První spuštění: jméno, vzhled, první úkoly ----------
@@ -43,6 +44,8 @@ function newDay() {
   const away = Math.round((R.parseDay(T) - R.parseDay(old)) / 864e5) > 2, ok = R.goodDay(rep.done, rep.total), all = rep.total && rep.done === rep.total; if (!rep.total && !away) return hud();
   soon(() => open(`<div class="loot"><div class="rays">${ico(ok ? 'flame' : rep.shield ? 'shield' : 'sun', 7)}</div><h2>${away ? 'Vítej zpátky' : 'Nový den'}</h2><div class="nums"><div><b>${rep.done}/${rep.total}</b><span>${away ? 'naposledy' : 'včera'}</span></div><div><b>${S.streak}</b><span>série</span></div><div><b class="ht">${ico('heart', 2)}</b><span>plné životy</span></div></div>${rep.shield && S.streak ? '<p>Štít zachránil sérii.</p>' : rep.lost ? `<p>Série ${pl(rep.lost, 'den', 'dny', 'dní')} skončila. Dnes začíná nová.</p>` : ''}${St.comeback() ? '<p><b class="tag" style="background:#8a3fc4">První úkol +50 %</b></p>' : all ? '<p>Včera perfektně!</p>' : ''}</div><button class="btn wide" data-a="close">Jdeme na to</button>`, { mid: 1, label: 'Nový den' }));
 }
+/** Ve zkušební hře jde den přeskočit, ať se nemusí čekat na ráno. */
+A['lab-day'] = () => { closeSheet(); S.trial.day++; show('ukoly'); newDay(); hud(); };
 /** Jednou po přechodu ze starší verze: co je jinak. */
 function whatsNew() {
   if (S.seen.v4 !== 0) return; const { pay, up } = S.seen; S.seen.v4 = 1; delete S.seen.pay; delete S.seen.up; St.save(1);
@@ -64,9 +67,9 @@ addEventListener('pagehide', () => S?.name && St.saveNow()); addEventListener('r
 
 async function boot() {
   const known = await St.load(); Sp.buildMobs(); setSound(S.set.sound); await Promise.race([Promise.all(['20px Jersey', '20px Jersey10'].map(f => document.fonts.load(f, 'Aě'))), new Promise(r => setTimeout(r, 1500))]).catch(() => { }); St.onChange(refresh);
-  if (known) { show('ukoly'); whatsNew(); newDay(); badge(); later(); const f = S.focus, t = f && St.findTask(f.id); if (f && !t) S.focus = null; else if (f) Focus.open(t, ok => focusEnd(t, ok)); } else onboard(0);
+  banner(); if (known) { const to = S.trial?.go ? 'svet' : 'ukoly'; if (S.trial) delete S.trial.go; show(to); whatsNew(); newDay(); badge(); later(); const f = S.focus, t = f && St.findTask(f.id); if (f && !t) S.focus = null; else if (f) Focus.open(t, ok => focusEnd(t, ok)); } else onboard(0);
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let done = false; navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => document.hidden || r.update().catch(() => { }))).catch(() => { }); Push.watch();
+    const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let done = false; navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => document.hidden || r.update().catch(() => { }))).catch(() => { }); if (!St.inTrial()) Push.watch();
     navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'ukoly' && S?.name && !app.fighting && !Focus.active()) { closeSheet(); show('ukoly'); } }); // klepnutí na upozornění
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || done) return; done = true; if (Date.now() - t0 < 6000 && !World.isRunning() && !sheetOpen() && !app.fighting) return location.reload(); toast('Je tu nová verze.', { icon: 'star', btn: 'Načíst', act: () => { St.saveNow(); location.reload(); }, ms: 9000 }); });
   }

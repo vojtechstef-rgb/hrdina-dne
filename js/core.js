@@ -83,7 +83,7 @@ export function awards() {
   for (const b of St.newBuilds()) note(() => toast(`V městečku: ${b.name}`, { icon: 'home', color: '#ffe27a', ms: 3400 }), 2300);
   for (const h of St.newHats()) note(() => toast(`Nová čepice: ${h.name}`, { icon: 'star', btn: 'Nasadit', act: () => { S.look.hat = h.id; St.save(); }, ms: 5200 }), 1500);
 }
-export function badge() { if (!S?.set.badge || !('setAppBadge' in navigator)) return void navigator.clearAppBadge?.().catch(() => { }); const p = St.progress(), n = p.total - p.done; (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { }); }
+export function badge() { if (St.inTrial()) return; if (!S?.set.badge || !('setAppBadge' in navigator)) return void navigator.clearAppBadge?.().catch(() => { }); const p = St.progress(), n = p.total - p.done; (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { }); }
 /** Po každé akci, která něco změnila. */
 export const after = () => { awards(); badge(); hud(); refresh(); };
 

@@ -52,7 +52,7 @@ export const letter = (r, home) => JSON.stringify({ web_push: 8030, mutable: tru
 const MARK = 'hrdina-dne-push', granted = () => Notification.permission === 'granted', slow = () => AbortSignal.timeout(12e3), worker = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(no, 12e3))]), current = async () => (await (await worker()).pushManager.getSubscription());
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 /** 'ok' = jde zapnout, 'install' = až z ikony na ploše, '' = nenabízet. */
-export const support = () => !SERVER ? '' : 'PushManager' in window && 'Notification' in window && 'serviceWorker' in navigator && isSecureContext ? 'ok' : /iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone() ? 'install' : '';
+export const support = () => !SERVER || St.inTrial() ? '' : 'PushManager' in window && 'Notification' in window && 'serviceWorker' in navigator && isSecureContext ? 'ok' : /iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone() ? 'install' : '';
 export const isOn = () => support() === 'ok' && !!St.S.push.on && granted();
 let timer = 0, chain = Promise.resolve(), boxes = new Map(), bad = null, healed = 0;
 /** Proč telefon poslední upozornění nedostal, nebo ''. */

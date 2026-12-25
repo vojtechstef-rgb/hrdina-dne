@@ -6,20 +6,20 @@ export const CODE = 'LEGENDA';
 /** Místo mapy: všechno dobyté a odemčené. */
 export const END = 8;
 export const KITS = ['Obvyklá', 'Epická', 'Legendární'];
-/** Obvyklý hrdina na začátku map 1 až 8 a po dohrání (ze simulace postupu): den, úroveň, vylepšení, trénink každé vlastnosti, patro podzemí, coiny, průměrná kvalita výbavy. */
-const AT = [[1, 3, 3, 2, 2, 60, 0], [8, 10, 11, 14, 11, 80, 2.3], [15, 16, 17, 27, 19, 110, 2.9], [23, 23, 24, 43, 28, 140, 3.3], [32, 30, 30, 59, 36, 150, 3.5], [41, 37, 36, 75, 42, 160, 3.6], [50, 44, 42, 93, 50, 200, 3.7], [59, 51, 48, 109, 59, 240, 3.7], [115, 62, 64, 180, 76, 20000, 4.5]];
+/** Obvyklý hrdina na začátku map 1 až 8 a po dohrání (ze simulace postupu): den, úroveň, vylepšení, trénink každé vlastnosti, patro podzemí, coiny a kvality deseti kusů výbavy. */
+const AT = [[1, 3, 3, 2, 2, 60, ''], [8, 10, 11, 14, 12, 80, '5443322211'], [15, 16, 17, 27, 20, 110, '5544433322'], [22, 22, 23, 40, 29, 140, '5544444433'], [30, 29, 27, 55, 37, 150, '5555444444'], [39, 36, 32, 71, 45, 170, '5555544444'], [48, 42, 37, 87, 54, 200, '5555555444'], [56, 49, 42, 104, 60, 220, '5555555544'], [115, 62, 64, 180, 76, 20000, '5555555554']];
 const TASKS = [0, 2, 3, 4, 7], zero = () => Array(9).fill(0);
-/** Obvyklá výbava je z předchozí mapy, epická a legendární z té zvolené. */
+/** Obvyklá výbava je z předchozí mapy, epická a legendární z té zvolené a o kus víc vylepšená. */
 function gearFor(z, kit, r) {
   const tier = z === END ? 8 : z + (kit ? 1 : 0), q = AT[z][6]; if (!tier) return R.starterGear();
-  return Object.fromEntries(R.SLOT_KEYS.map((slot, i) => [slot, R.makeItem(tier, { r, slot, rar: kit ? kit + 3 : Math.floor(q) + (i < q % 1 * 10 ? 1 : 0) })]));
+  return Object.fromEntries(R.SLOT_KEYS.map((slot, i) => [slot, R.makeItem(tier, { r, slot, rar: kit ? kit + 3 : +q[i] })]));
 }
 /** Vylepšení rozdělená tak, jak vycházejí nejlevněji: malé kusy výš, velké níž. */
 function upsFor(n, max) { const size = k => R.SLOTS[k].size, c = (4.3 * n + 10) / (R.SLOT_KEYS.reduce((a, k) => a + 1 / size(k), 0) / R.SLOT_KEYS.length); return Object.fromEntries(R.SLOT_KEYS.map(k => [k, R.clamp(Math.round((c / size(k) - 10) / 4.3), 0, max)])); }
 /** Celá zkušební hra: jméno, vzhled, přátelé a nastavení jsou z té opravdové, zbytek odpovídá mapě z (0 až 7, nebo END) a výbavě kit. */
 export function trialState(me, z, kit = 0) {
   const s = St.fresh(), T = R.dayKey(), [day, lv, ups, train, floor, coins] = AT[z], end = z === END, r = R.rngFrom(R.hash(`zk${z}${kit}`)), from = R.addDays(T, 1 - day), gear = gearFor(z, kit, r), level = Math.max(lv, ...Object.values(gear).map(it => it ? R.TIERS[it.tier].lv : 1));
-  Object.assign(s, { name: me.name, look: { ...me.look }, friends: [...me.friends || []], set: { ...s.set, ...me.set }, created: from, lastDay: T, xp: Math.round(R.xpTotal(level) + .3 * R.xpNeed(level)), coins, potions: end ? R.POTION_MAX : 2, gear, up: z ? upsFor(ups, level + R.UP_OVER) : {}, tower: floor, streak: day - 1, best: day - 1, shields: day > 7 ? 2 : 1 });
+  Object.assign(s, { name: me.name, look: { ...me.look }, friends: [...me.friends || []], set: { ...s.set, ...me.set }, created: from, lastDay: T, xp: Math.round(R.xpTotal(level) + .3 * R.xpNeed(level)), coins, potions: end ? R.POTION_MAX : 2, gear, up: z ? upsFor(Math.min(ups + 5 * kit, level + R.UP_OVER), level + R.UP_OVER) : {}, tower: floor, streak: day - 1, best: day - 1, shields: day > 7 ? 2 : 1 });
   for (const k in s.attr) s.attr[k] = train; s.mats = zero().map((_, t) => end ? 99 : t && t <= z + 1 ? 12 + 6 * t : 0); s.world.prog = zero().slice(1).map((_, i) => i < z ? R.CAMPS + 1 : 0); s.world.zone = end ? -1 : z;
   s.pets = end ? R.PETS.map(p => p.id) : ['egg', 'cat', 'dog', 'turtle', 'owl'].slice(0, 1 + (z >> 1));
   s.habits = TASKS.map((n, i) => { const [name, icon, diff, a, b, target] = R.TEMPLATES[n]; return { id: 'zk' + i, name, icon, cat: R.ICON_CAT[icon] || 'kaz', diff, days: [0, 1, 2, 3, 4, 5, 6], from: a || '', to: b || '', target: target || 1, after: '', created: from }; });

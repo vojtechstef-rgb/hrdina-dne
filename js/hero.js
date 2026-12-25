@@ -6,7 +6,7 @@ import { S } from './state.js';
 import { sfx } from './audio.js';
 import { $, esc, title, toast, closeSheet } from './ui.js';
 import { A, views, open, after, ico, pl, faceImg, heroView, heroImg } from './core.js';
-import { box, itemSheet, bonus, UP } from './items.js';
+import { box, itemSheet, bonus, lasts, UP } from './items.js';
 import { itemIco } from './sprites.js';
 import './battle.js';
 const LEFT = ['helm', 'armor', 'gloves', 'belt', 'boots'], RIGHT = ['weapon', 'shield', 'amulet', 'ring', 'talisman'];
@@ -31,7 +31,9 @@ views.hrdina = {
 };
 A.worn = k => { const it = S.gear[k], b = S.bag.filter(x => x.slot === k && St.usable(x)).sort((x, y) => R.itemScore(y) - R.itemScore(x))[0]; if (b) return itemSheet(b); it ? itemSheet(it) : A.smith(k); };
 let look = 4;
-A['set-of'] = (v, _, keep) => { const t = +v, T = R.TIERS[t], z = R.ZONES[t - 1]; open(`${title(T.mat, `${z.name}, od úrovně ${T.lv}`)}<div class="hero-pick tall">${heroView(S.look, kit(t, look), { w: 58, h: 58, y: 10, zone: t - 1, turn: 1 })}</div><div class="seg qs">${[1, 3, 4, 5].map(q => `<button class="${q === look ? 'on' : ''}" data-a="set-q:${t}:${q}">${R.RAR[q].name}</button>`).join('')}</div>`, { label: T.mat, keep: keep === 1 }); };
+/** Pravítko síly: materiály vedle sebe podle map a šipka, kam mezi nimi patří zvolená kvalita. */
+const ruler = (t, rar) => { const from = R.TIERS[1].ilvl, at = v => `left:${(100 * (v - from) / (R.TIERS[8].ilvl + R.RAR[5].q - from)).toFixed(1)}%`; return `<div class="ruler" aria-hidden="true">${R.TIERS.slice(1).map((m, i) => `<i class="${i + 1 === t ? 'on' : ''}" style="${at(m.ilvl)}">${ico(Sp.matIcon(i + 1), 2)}</i>`).join('')}<b class="q${rar}" style="${at(R.TIERS[t].ilvl + R.RAR[rar].q)}"></b></div>`; };
+A['set-of'] = (v, _, keep) => { const t = +v, T = R.TIERS[t], z = R.ZONES[t - 1]; open(`${title(T.mat, `${z.name}, od úrovně ${T.lv}`)}<div class="hero-pick tall">${heroView(S.look, kit(t, look), { w: 58, h: 58, y: 10, zone: t - 1, turn: 1 })}</div><div class="seg qs">${[1, 3, 4, 5].map(q => `<button class="${q === look ? 'on' : ''}" data-a="set-q:${t}:${q}">${R.RAR[q].name}</button>`).join('')}</div>${ruler(t, look)}<p class="muted center">${lasts({ tier: t, rar: look }) || '&nbsp;'}</p>`, { label: T.mat, keep: keep === 1 }); };
 A['set-q'] = v => { const [t, q] = v.split(':').map(Number); look = q; sfx('tap'); A['set-of'](t, 0, 1); };
 A.best = () => { const n = St.equipBest(); if (n) { sfx('loot'); toast(`Nasazeno ${pl(n, 'kus', 'kusy', 'kusů')}`, { icon: 'armor' }); after(); } };
 

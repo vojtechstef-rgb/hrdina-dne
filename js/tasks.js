@@ -21,8 +21,10 @@ function scene() {
 /** Jediné místo s odměnou za den: plamínek série, kolik je hotovo, a truhla za všechno. */
 function strip() {
   const p = St.progress(), c = St.chest(), good = St.todayGood(), st = St.streakNow(), pct = p.total ? 100 * p.done / p.total : 0, at = p.total ? 100 * R.needForGood(p.total) / p.total : 60;
-  return `<button class="fl ${good ? '' : 'dim'}" data-a="streak" aria-label="Série ${pl(st, 'den', 'dny', 'dní')}">${ico(fire(st), 3)}<b>${st}</b></button><div class="dtrack" role="img" aria-label="Splněno ${p.done} z ${p.total}"><i style="width:${pct}%"></i>${p.total > 1 && at < 100 ? `<span class="${good ? '' : 'dim'}" style="left:${at}%">${ico(St.potionDue() && !good ? 'potion' : 'flame', 1)}</span>` : ''}</div><button class="chb ${c.ready ? 'ready' : c.open ? '' : 'dim'}" data-a="chest" aria-label="${R.CHEST[c.kind].name}">${ico(c.open ? 'open' : R.CHEST[c.kind].icon, 3)}</button>`;
+  return `<button class="fl ${good ? '' : 'dim'}" data-a="streak" aria-label="Série ${pl(st, 'den', 'dny', 'dní')}">${ico(fire(st), 3)}<b>${st}</b></button><div class="dtrack" role="img" aria-label="Splněno ${p.done} z ${p.total}"><i style="width:${pct}%"></i>${p.total > 1 && at < 100 ? `<span class="${good ? '' : 'dim'}" style="left:${at}%">${ico(St.potionDue() && !good ? 'potion' : 'flame', 1)}</span>` : ''}</div><button class="chb ${c.ready ? 'ready' : ''}" data-a="chest" aria-label="${R.CHEST[c.kind].name}">${ico(c.open ? 'open' : R.CHEST[c.kind].icon, 3, c.ready || c.open || c.kind ? '' : 'dim')}${c.open || c.kind ? '' : `<small>${percent(R.epicChance(0, S.dry, St.stats().luck))}</small>`}</button>`;
 }
+/** Šance v procentech, malá s jedním desetinným místem. */
+const percent = v => v >= .1 ? `${Math.round(v * 100)} %` : `${(v * 100).toFixed(1).replace('.', ',')} %`;
 /** Plamínek série má barvu ohně, který už hrdina nechává za patami. */
 const fire = st => R.trailOf(st) > 0 ? 'trail' + R.trailOf(st) : 'flame';
 const due = t => { const T = St.today(); return !t.due ? '' : t.due < T ? '<span class="hot">po termínu</span>' : t.due === T ? '' : t.due === R.addDays(T, 1) ? '<span>zítra</span>' : `<span>${dm(t.due)}</span>`; };
@@ -58,10 +60,13 @@ function finish(t, r, el, wasGood) {
 A.tick = (id, el) => { const t = St.findTask(id); if (!t) return; haptic(); if (St.isDone(t)) return ask('Vrátit zpět?', 'Odměna se odečte.', 'Vrátit', () => { St.untick(t); sfx('undo'); }); const g = St.todayGood(), r = St.tick(t); if (r) finish(t, r, el, g); };
 A.minus = id => { const t = St.findTask(id); if (t) St.untick(t); closeSheet(); after(); };
 const medal = (t, m) => { sfx('win'); open(`<div class="loot"><div class="rays">${ico('medal' + m, 9)}</div><h2>${R.MEDALS[m][1]}</h2><p>${esc(t.name)}, ${R.MEDALS[m][0]}×</p></div><button class="btn gold wide" data-a="close">Super</button>`, { mid: 1, label: 'Medaile' }); };
-A.chest = () => { haptic(); const c = St.chest(), r = St.openChest(); if (r) { lootSheet({ name: R.CHEST[r.kind].name, r, kind: r.kind }); after(); } else if (c.open) toast('Další truhla zítra.', { icon: R.CHEST[c.kind].icon }); else inside(c.kind); };
-/** Co v truhle může být: šance podle kvality. S každou truhlou bez epického kusu roste. */
-function inside(kind) {
-  const p = St.progress(), q = R.chestOdds(kind, { dry: S.dry, luck: St.stats().luck }), pc = v => v >= .1 ? `${Math.round(v * 100)} %` : `${(v * 100).toFixed(1).replace('.', ',')} %`; open(`<div class="loot"><div class="pale">${ico(R.CHEST[kind].icon, 7)}</div><h2>${R.CHEST[kind].name}</h2><p>${p.total ? `Otevře se, až bude hotovo všech ${pl(p.total, 'úkol', 'úkoly', 'úkolů')}.` : 'Přidej si na dnešek úkoly.'}</p></div><div class="oddsbar">${q.map((v, i) => v > .001 ? `<i class="b${i}" style="flex:${v + .03}"></i>` : '').join('')}</div><div class="oddsl">${q.map((v, i) => v > .001 ? `<span><i class="b${i}"></i>${R.RAR[i].name}<b>${pc(v)}</b></span>` : '').join('')}</div>${kind < 2 ? '<p class="muted center">Šance na epický kus roste s každou truhlou.</p>' : ''}<button class="btn gold wide" data-a="close">Jasně</button>`, { mid: 1, label: R.CHEST[kind].name });
+A.chest = () => { haptic(); const c = St.chest(), r = St.openChest(); if (r) { lootSheet({ name: R.CHEST[r.kind].name, r, kind: r.kind }); after(); } else inside(); };
+/** Co v nejbližší truhle může být: šance podle kvality a jak den po dni roste, dokud nepadne něco epického. Po otevření ukazuje tu zítřejší. */
+function inside() {
+  const p = St.progress(), done = St.chest().open, days = St.chestAhead(), { kind } = days[0], C = R.CHEST[kind], q = R.chestOdds(kind, { dry: S.dry, luck: St.stats().luck }), day = (k, i) => i > 1 || (i && done) ? R.DAYS[R.dow(k)].toLowerCase() : i || done ? 'zítra' : 'dnes';
+  open(`<div class="loot"><div class="pale">${ico(C.icon, 7)}</div><h2>${C.name}</h2><p>${done ? 'Zítra, až bude hotovo všechno.' : !p.total ? 'Přidej si na dnešek úkoly.' : p.total > 4 ? `Až bude hotovo všech ${p.total} úkolů.` : p.total > 1 ? `Až budou hotové všechny ${p.total} úkoly.` : 'Až bude úkol hotový.'}</p></div>
+  <div class="oddsl">${q.map((v, i) => v > .001 ? `<span><i class="b${i}"></i>${R.RAR[i].name}<b>${percent(v)}</b></span>` : '').join('')}</div>
+  ${days.length > 1 ? `<div><p class="center"><b class="ql q4">Epický</b> nebo <b class="ql q5">legendární</b> kus</p><div class="climb">${days.map((d, i) => `<span class="${i ? '' : 'now'}"><b>${d.p < 1 ? Math.round(d.p * 100) + ' %' : d.kind ? ico(R.CHEST[d.kind].icon, 2) : 'jistě'}</b><i class="${d.kind ? 'au' : ''}" style="height:${Math.max(4, Math.round(74 * d.p))}px"></i><em>${day(d.k, i)}</em></span>`).join('')}</div></div>` : ''}<button class="btn gold wide" data-a="close">Jasně</button>`, { mid: 1, label: C.name });
 }
 A.gift = () => { const r = St.openGift(); if (r) { lootSheet({ name: 'Veselé Vánoce!', r, kind: 3 }); after(); } };
 A.streak = () => {

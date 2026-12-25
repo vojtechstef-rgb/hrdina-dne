@@ -25,6 +25,9 @@ export const change = (it, slot = it.slot, n = St.upOf(slot)) => diff(R.heroStat
 export const bonus = b => Object.entries(b).map(([k, v]) => chip(k, `${R.AFFIX[k]} +${v} %`)).join('');
 export const price = (coins, mat, tier) => `${ico('coin', 2)}${coins}${mat ? ` ${ico(matIcon(tier), 2)}${mat}` : ''}`;
 export const quality = it => `<b class="ql q${it.rar}">${R.RAR[it.rar].name}</b>`;
+/** Jak daleko dobrý kus vydrží: epický porazí obyčejný z další mapy, legendární i ten o dvě mapy dál. */
+export const lasts = it => { const m = it.tier + it.rar - 3; return it.rar < R.EPIC || m > 8 ? '' : `Silnější než obyčejný ${m === 5 || m === 8 ? 'z' : 'ze'} ${m}. mapy`; };
+const lasting = it => lasts(it) ? `<p class="muted center">${lasts(it)}</p>` : '';
 const lock = it => `<span class="chip dn">${ico('lock', 1)}od úrovně ${R.TIERS[it.tier].lv}</span>`;
 /** Můj kus → nový kus, vedle toho jméno a co se změní. */
 export const versus = (it, btn = '') => `<div class="vsi">${box(S.gear[it.slot], { slot: it.slot, fit: 34 })}<b>›</b>${box(it, { fit: 34 })}<div class="grow"><h3>${esc(it.name)}</h3><div class="chips">${St.level() < R.TIERS[it.tier].lv ? lock(it) : change(it)}</div></div>${btn}</div>`;
@@ -45,7 +48,7 @@ A.forge = slot => { const make = !S.gear[slot], it = St.forge(slot); if (!it) re
 /** Detail předmětu se vším, co se s ním dá udělat. */
 export function itemSheet(it, keep) {
   const mine = worn(it), n = St.upOf(it.slot), three = St.trio(it), can = R.canWear(it, St.level()), left = `<button class="btn plain grow" data-a="`; if (it.fresh) { delete it.fresh; St.save(1); }
-  open(`${title(esc(it.name) + (mine && n ? ` +${n}` : ''), quality(it), box(it, { fit: 46 }))}<div class="chips big">${gives(it)}</div>${mine ? `${workBtn(it.slot)}${upBtn(it.slot)}<button class="btn plain wide" data-a="unequip:${it.slot}">Sundat</button>` : `<div class="vsi">${box(S.gear[it.slot], { slot: it.slot, fit: 34 })}<b>›</b>${box(it, { fit: 34 })}<div class="grow chips big">${change(it)}</div></div>
+  open(`${title(esc(it.name) + (mine && n ? ` +${n}` : ''), quality(it), box(it, { fit: 46 }))}<div class="chips big">${gives(it)}</div>${lasting(it)}${mine ? `${workBtn(it.slot)}${upBtn(it.slot)}<button class="btn plain wide" data-a="unequip:${it.slot}">Sundat</button>` : `<div class="vsi">${box(S.gear[it.slot], { slot: it.slot, fit: 34 })}<b>›</b>${box(it, { fit: 34 })}<div class="grow chips big">${change(it)}</div></div>
   ${can ? `<button class="btn ${St.better(it) ? 'green' : 'plain'} wide" data-a="equip:${it.id}">Nasadit</button>` : `<button class="btn wide" disabled>${ico('lock', 2)}Od úrovně ${R.TIERS[it.tier].lv}</button>`}
   ${St.canSwap(it) || three.length ? `<div class="row">${St.canSwap(it) ? `${left}swap:${it.id}">${ico('swap', 2)}Vyměnit</button>` : ''}${three.length ? `${left}fuse:${it.id}" ${three.length < 3 ? 'disabled' : ''}>${ico('merge', 2)}Spojit ${three.length}/3</button>` : ''}</div>` : ''}
   <button class="btn plain wide" data-a="sell:${it.id}"><span>Prodat</span><span class="pr">${price(R.sellPrice(it))}</span></button>`}`, { label: it.name, keep });
@@ -70,7 +73,7 @@ export function lootSheet({ name, img, r, text = '', btn = '', bad, kind = 0 }) 
 /** Truhla s kusem výbavy. Co v ní je, se ukáže, až když se otevře. */
 function unbox({ name, r, text, btn, kind }) {
   const it = r.item, use = !r.sold && St.usable(it), junk = !r.sold && !use && it.rar < 3 && !St.better(it), close = (t, c) => `<button class="btn ${c} wide" data-a="close">${t}</button>`;
-  const el = open(`<h2 class="center">${name}</h2>${lootView({ look: S.look, gear: S.gear, it, kind, zone: R.topZone(S) })}<div class="loot rvt">${quality(it)}<h3>${esc(it.name)}</h3><div class="chips big">${R.canWear(it, St.level()) ? change(it) : lock(it)}</div>${gains(r)}${text ? `<p>${text}</p>` : ''}${r.sold ? `<p class="muted">Batoh je plný, kus se prodal za ${r.sold}.</p>` : ''}</div>
+  const el = open(`<h2 class="center">${name}</h2>${lootView({ look: S.look, gear: S.gear, it, kind, zone: R.topZone(S) })}<div class="loot rvt">${quality(it)}<h3>${esc(it.name)}</h3><div class="chips big">${R.canWear(it, St.level()) ? change(it) : lock(it)}</div>${lasting(it)}${gains(r)}${text ? `<p>${text}</p>` : ''}${r.sold ? `<p class="muted">Batoh je plný, kus se prodal za ${r.sold}.</p>` : ''}</div>
   <div class="rvt rvb">${use ? `<button class="btn green wide" data-a="wear:${it.id}">Nasadit</button>${close('Do batohu', 'plain')}` : junk ? `<button class="btn gold wide" data-a="sell:${it.id}"><span>Prodat</span><span class="pr">${price(R.sellPrice(it))}</span></button>${close('Nechat', 'plain')}` : close(r.sold ? 'Super' : 'Do batohu', 'gold')}${btn}</div>`, { mid: 1, label: name });
   el.classList.add('rv', 'rv' + it.rar); const v = $('x-loot', el); v.addEventListener('pop', () => el.classList.add('shown')); levelSoon(r);
 }

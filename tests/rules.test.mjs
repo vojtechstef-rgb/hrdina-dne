@@ -59,7 +59,7 @@ test('jeden lektvar je za úkoly a dva si jde denně koupit, to jsou tři pokusy
 // ---------- Hrdina a výbava ----------
 test('každá úroveň přidá všem vlastnostem 1 a úkoly trénují navíc', async () => { const S = await start(); const a = St.stats().attr; S.xp = R.xpTotal(4); const b = St.stats().attr; for (const k in a) assert.equal(b[k], a[k] + 3); S.attr.sil = 20; assert.equal(St.stats().attr.sil, b.sil + 2); });
 test('lepší materiál je silnější než vylepšený předchozí a chce vyšší úroveň', () => { for (let t = 1; t < 8; t++) for (const slot of R.SLOT_KEYS) { const a = R.makeItem(t, { slot, rar: 0 }), b = R.makeItem(t + 1, { slot, rar: 0 }); a.plus = 5; assert.ok(R.itemValue(b) > R.itemValue(a), slot + t); assert.ok(R.TIERS[t + 1].lv > R.TIERS[t].lv); } });
-test('z příšer padají hlavně braky a nikdy nic epického', () => { const r = R.rngFrom(1), n = [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 4000; i++) n[R.makeItem(1, { r }).rar]++; assert.equal(n[4] + n[5], 0); assert.ok(n[0] + n[1] > 3400, `braky ${n[0] + n[1]}`); assert.ok(n[3] < 80); for (let i = 0; i < 2000; i++) assert.ok(R.makeItem(1, { r, luck: 3 }).rar < R.EPIC); });
+test('z příšer padají hlavně braky, epický kus je velká vzácnost', () => { const r = R.rngFrom(1), n = [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 4000; i++) n[R.makeItem(1, { r }).rar]++; assert.ok(n[4] + n[5] < 100, `dobré ${n[4] + n[5]}`); assert.ok(n[0] + n[1] > 3300, `braky ${n[0] + n[1]}`); assert.ok(n[3] < 200); });
 test('epický kus z předchozí mapy je lepší než běžné kusy z nové, mizerný je horší než starý povedený', () => { for (let t = 1; t < 8; t++) for (const slot of R.SLOT_KEYS) { const it = (tier, rar) => R.makeItem(tier, { slot, rar }), v = R.itemValue; assert.ok(v(it(t, 4)) >= v(it(t + 1, 1)), slot + t); assert.ok(R.itemScore(it(t, 4)) > R.itemScore(it(t + 1, 1)), slot + t); assert.ok(R.itemScore(it(t, 5)) > R.itemScore(it(t + 1, 2)), slot + t); assert.ok(R.itemScore(it(t + 1, 0)) > R.itemScore(it(t, 1))); } });
 test('vylepšení stojí jen coiny, patří k místu a na kvalitě nic nemění', async () => {
   const S = await start(); S.coins = 5000; S.xp = R.xpTotal(10); const it = R.makeItem(1, { slot: 'weapon', rar: 4 }); St.addItem(it); St.equip(it.id); const mats = [...S.mats], v = R.itemValue(it, 0); for (let i = 0; i < 3; i++) assert.equal(St.upgrade('weapon'), true); assert.deepEqual(S.mats, mats); assert.equal(it.rar, 4); assert.equal(St.upOf('weapon'), 3); assert.ok(R.itemValue(it, 3) > v);
@@ -142,9 +142,40 @@ test('vylepšení všude utratí coiny rovnoměrně a nikdy nejde do mínusu', a
 // ---------- Truhla, lektvary a mapa jako minihra ----------
 test('šance ukázaná na truhle sedí s tím, co z ní padá, a s každou truhlou bez epického kusu roste', () => {
   for (const [kind, dry, luck] of [[0, 0, 0], [0, 12, .3], [1, 0, 0], [2, 0, 0]]) { const o = R.chestOdds(kind, { dry, luck }), n = [0, 0, 0, 0, 0, 0], r = R.rngFrom(5); assert.ok(Math.abs(o.reduce((a, b) => a + b) - 1) < 1e-9); for (let i = 0; i < 40000; i++) n[R.chestRarity(kind, { dry, luck, r })]++; o.forEach((p, i) => assert.ok(Math.abs(p - n[i] / 40000) < .01, `${kind}/${dry} ${i}: ${p} ${n[i] / 40000}`)); }
-  const o = R.chestOdds(0); assert.ok(o[0] + o[1] > .5, 'většinou brak'); assert.ok(o[4] + o[5] < .04, 'epický je vzácný'); for (let d = 0; d < 60; d++) assert.ok(R.epicChance(0, d + 1) >= R.epicChance(0, d)); assert.equal(R.epicChance(0, 60), 1);
+  const o = R.chestOdds(0); assert.ok(o[0] + o[1] > .5, 'většinou brak'); assert.ok(o[4] + o[5] < .08, 'hned po dobrém kusu je další vzácný'); for (let d = 0; d < 60; d++) assert.ok(R.epicChance(0, d + 1) >= R.epicChance(0, d)); assert.equal(R.epicChance(0, 6), 1, 'sedmá truhla ho má jistý'); for (const k of [1, 2]) assert.equal(R.epicChance(k), 1);
 });
-test('truhla počítá, jak dlouho epický kus nepadl', async () => { const S = await start(1); S.dry = 60; all(S); const a = St.openChest(); assert.ok(a.item.rar >= R.EPIC); assert.equal(S.dry, 0); let n = 0; for (let d = 25; d < 31; d++) { at(2026, 12, d); St.rollover(); all(S); if (St.chest().kind === 0) { const b = St.openChest(); n = b.item.rar >= R.EPIC ? 0 : n + 1; assert.equal(S.dry, n); } } });
+test('truhla počítá, kolik splněných dní epický kus nepadl, i když se neotevře', async () => {
+  const S = await start(); S.dry = 60; all(S); assert.ok(St.openChest().item.rar >= R.EPIC); assert.equal(S.dry, 0); let n = 0; for (let d = 25; d < 30; d++) { at(2026, 12, d); St.rollover(); all(S); const b = St.openChest(); n = b.item.rar >= R.EPIC ? 0 : n + 1; assert.equal(S.dry, n); }
+  S.dry = 2; at(2026, 12, 30); St.rollover(); S.habits.slice(0, 4).forEach(h => St.tick(h)); assert.equal(St.chest().ready, false); at(2026, 12, 31); St.rollover(); assert.equal(S.dry, 3, 'splněný den bez truhly šanci zvedne'); S.shields = 0; at(2027, 1, 1); St.rollover(); assert.equal(S.dry, 3, 'nesplněný ne');
+});
+test('kdo splní všechno, tomu z truhly padne něco epického zhruba jednou za tři dny, nejpozději za týden', async () => {
+  const S = await start(1), rnd = Math.random; let got = 0, leg = 0, gap = 0, max = 0; const N = 420; Math.random = R.rngFrom(9); for (let d = 0; d < N; d++) { at(2026, 12, 24 + d); St.rollover(); all(S); const r = St.openChest().item.rar; gap++; if (r >= R.EPIC) { got++; max = Math.max(max, gap); gap = 0; if (r === R.LEGENDARY) leg++; } S.bag = []; } Math.random = rnd;
+  assert.ok(N / got > 2.4 && N / got < 3.7, `jednou za ${(N / got).toFixed(2)} dne`); assert.ok(max <= 7, `nejdelší čekání ${max}`); assert.ok(N / leg > 6 && N / leg < 16, `legendární jednou za ${(N / leg).toFixed(1)} dne`);
+});
+test('zlatá truhla počká, dokud není hotovo všechno, a dobrý kus v ní je vždycky', async () => {
+  const S = await start(); S.streak = 6; assert.equal(St.chest().kind, 1, 'zlatá je vidět už ráno'); S.habits.slice(0, 4).forEach(h => St.tick(h)); assert.equal(St.openChest(), null);
+  at(2026, 12, 25); St.rollover(); assert.deepEqual([S.streak, St.chest().kind], [7, 1]); all(S); const a = St.openChest(); assert.equal(a.kind, 1); assert.ok(a.item.rar >= R.EPIC); at(2026, 12, 26); St.rollover(); assert.equal(St.chest().kind, 0);
+  S.streak = 29; S.hold = 1; all(S); assert.equal(St.openChest().kind, 1, 'nejdřív ta, co čekala'); at(2026, 12, 27); St.rollover(); all(S); const b = St.openChest(); assert.deepEqual([b.kind, b.item.rar], [2, R.LEGENDARY]); assert.equal(S.hold, 0);
+});
+test('výhled truhel začíná dneškem, končí jistotou a po otevření ukazuje zítřek', async () => {
+  const S = await start(); S.dry = 1; S.streak = 1; let a = St.chestAhead(); assert.equal(a[0].k, St.today()); assert.equal(a[0].p, R.epicChance(0, 1, St.stats().luck)); assert.equal(a.at(-1).p, 1); assert.ok(a.slice(0, -1).every((d, i) => d.p < a[i + 1].p)); assert.ok(a.length <= 7); assert.deepEqual([a.at(-1).kind, a.at(-1).k], [1, '2026-12-29'], 'sedmý den série je zlatá');
+  all(S); St.openChest(); a = St.chestAhead(); assert.equal(a[0].k, '2026-12-25'); assert.equal(a[0].p, R.epicChance(0, S.dry, St.stats().luck)); S.hold = 1; assert.deepEqual(St.chestAhead().map(d => [d.k, d.kind, d.p]), [['2026-12-25', 1, 1]]);
+});
+test('epický kus porazí obyčejný z další mapy, legendární i ten o dvě mapy dál', () => {
+  const v = (slot, tier, rar) => R.itemValue({ slot, tier, rar }), sc = (slot, tier, rar) => R.itemScore(R.makeItem(tier, { slot, rar }));
+  for (const k of R.SLOT_KEYS) for (let t = 1; t < 8; t++) { assert.ok(v(k, t, 4) > v(k, t + 1, 1), `${k} ${t} epický`); assert.ok(sc(k, t, 4) > sc(k, t + 1, 2), `${k} ${t} epický proti povedenému`); if (t < 7) { assert.ok(v(k, t, 5) > v(k, t + 2, 1), `${k} ${t} legendární`); assert.ok(sc(k, t, 5) > sc(k, t + 2, 2)); } for (let q = 1; q < 6; q++) assert.ok(v(k, t, q) > v(k, t, q - 1)); }
+});
+test('náčelník občas dá něco epického, boss mapy vždycky, a šance dávají dohromady jistotu', async () => {
+  for (const o of [...Array.from({ length: 7 }, (_, c) => R.campOdds(c)), R.towerOdds(5), R.towerOdds(10, .4), R.towerOdds(15, .4)]) assert.ok(Math.abs(o.reduce((a, b) => a + b) - 1) < 1e-9);
+  const r = R.rngFrom(4), good = c => { let n = 0; for (let i = 0; i < 4000; i++) if (R.rollOf(R.campOdds(c), r) >= R.EPIC) n++; return n / 4000; }; for (let c = 0; c < R.CAMPS; c++) assert.ok(good(c) > .04 && good(c) < .08, `${c}: ${good(c)}`); assert.equal(good(R.CAMPS), 1);
+  for (let i = 0; i < 20; i++) { const S = await start(); S.world.prog[0] = R.CAMPS; assert.ok(St.conquer(0, R.CAMPS).item.rar >= R.EPIC); }
+});
+test('lepší kvalita se překovává dráž, ale pořád levněji, než kolik stojí stejná síla vylepšením', () => {
+  for (const k of R.SLOT_KEYS) for (let t = 2; t < 9; t++) { const c = [0, 1, 2, 3, 4, 5].map(q => R.forgeCost(k, t, q)); assert.equal(c[1].coins, R.forgeCost(k, t).coins); c.forEach((x, i) => assert.ok(!i || x.coins >= c[i - 1].coins && x.mat >= c[i - 1].mat)); let up = 0; for (let n = 0; n < 10; n++) up += R.upCost(k, R.TIERS[t].lv + n); assert.ok(c[5].coins < up, `${k} ${t}: ${c[5].coins} proti ${up}`); }
+});
+test('hra z předchozí verze dostane jednou náskok v šanci a novinku', async () => {
+  const S = await start(); S.dry = 1; delete S.hold; S.seen = { v4: 1, move: 1 }; St.saveNow(); await St.load(); assert.deepEqual([St.S.dry, St.S.hold, St.S.seen.v5], [3, 0, 0]); St.S.dry = 0; St.saveNow(); await St.load(); assert.deepEqual([St.S.dry, St.S.seen.v5], [0, 0]); mem.clear(); await St.load(); assert.equal(St.S.seen.v5, 1, 'nová hra novinku neukazuje');
+});
 test('jeden starý tábor zaplatí lektvar, ale pořád je to míň než dva úkoly, a XP se tam nedají nafarmit', () => {
   for (let z = 0; z < 8; z++) for (let c = 0; c < R.CAMPS; c++) for (const over of [0, 1, 2]) { const l = R.ZONES[z].lv[c] + over, p = R.campCoins(z, c, l), t = R.taskReward({ diff: 2, level: l }); assert.ok(p >= R.potionPrice(l) * .99, `${z + 1}-${c + 1}: tábor ${p}, lektvar ${R.potionPrice(l)}`); assert.ok(p < 2 * t.coins, `${z + 1}-${c + 1}: tábor ${p}, úkol ${t.coins}`); assert.ok(9 * R.mobXp(l, l) + R.CHIEF.xp < t.xp / 2); }
   assert.equal(R.mobXp(5, 12), 0); assert.ok(R.campCoins(0, 0, 20) < R.potionPrice(20) / 3, 'dávno přerostlý tábor se nevyplatí');

@@ -66,18 +66,18 @@ export const SLOTS = {
 };
 export const SLOT_KEYS = Object.keys(SLOTS);
 const F = (m, f, n) => [m, f, n];
-// Materiál patří k mapě: na louce se sbírá dřevo, v lese měď… ilvl = síla obyčejného kusu, lv = od které úrovně ho hrdina unese.
+// Materiál patří k mapě: na louce se sbírá dřevo, v lese měď… ilvl = síla obyčejného kusu, lv = od které úrovně ho hrdina unese (s touhle na mapu obvykle přijde).
 export const TIERS = [
   { adj: F('Starý', 'Stará', 'Staré'), mat: '', ilvl: 1, lv: 1 },
-  { adj: F('Dřevěný', 'Dřevěná', 'Dřevěné'), mat: 'Dřevo', ilvl: 6, lv: 1 }, { adj: F('Měděný', 'Měděná', 'Měděné'), mat: 'Měď', ilvl: 11, lv: 10 },
-  { adj: F('Železný', 'Železná', 'Železné'), mat: 'Železo', ilvl: 16, lv: 17 }, { adj: F('Krystalový', 'Krystalová', 'Krystalové'), mat: 'Krystal', ilvl: 21, lv: 24 },
-  { adj: F('Zlatý', 'Zlatá', 'Zlaté'), mat: 'Zlato', ilvl: 26, lv: 31 }, { adj: F('Diamantový', 'Diamantová', 'Diamantové'), mat: 'Diamant', ilvl: 31, lv: 38 },
-  { adj: F('Obsidiánový', 'Obsidiánová', 'Obsidiánové'), mat: 'Obsidián', ilvl: 36, lv: 45 }, { adj: F('Hvězdný', 'Hvězdná', 'Hvězdné'), mat: 'Hvězdný prach', ilvl: 41, lv: 52 },
+  { adj: F('Dřevěný', 'Dřevěná', 'Dřevěné'), mat: 'Dřevo', ilvl: 6, lv: 1 }, { adj: F('Měděný', 'Měděná', 'Měděné'), mat: 'Měď', ilvl: 11, lv: 9 },
+  { adj: F('Železný', 'Železná', 'Železné'), mat: 'Železo', ilvl: 16, lv: 15 }, { adj: F('Krystalový', 'Krystalová', 'Krystalové'), mat: 'Krystal', ilvl: 21, lv: 22 },
+  { adj: F('Zlatý', 'Zlatá', 'Zlaté'), mat: 'Zlato', ilvl: 26, lv: 29 }, { adj: F('Diamantový', 'Diamantová', 'Diamantové'), mat: 'Diamant', ilvl: 31, lv: 35 },
+  { adj: F('Obsidiánový', 'Obsidiánová', 'Obsidiánové'), mat: 'Obsidián', ilvl: 36, lv: 42 }, { adj: F('Hvězdný', 'Hvězdná', 'Hvězdné'), mat: 'Hvězdný prach', ilvl: 41, lv: 48 },
 ];
-/** Kvalita kusu. q = o kolik je silnější než obyčejný: epický kus se vyrovná obyčejnému z další mapy, legendární i vzácnému. */
+/** Kvalita kusu. q = o kolik je silnější než obyčejný. Mapa je pět úrovní výbavy, takže epický kus porazí obyčejný z další mapy a legendární i obyčejný o dvě mapy dál. */
 export const RAR = [
   { name: 'Mizerný', color: '#94887c', ink: '#75695e', q: -2 }, { name: 'Obyčejný', color: '#d9d2c4', ink: '#3b2836', q: 0 }, { name: 'Povedený', color: '#4db84a', ink: '#2f8a34', q: 1.5 },
-  { name: 'Vzácný', color: '#3b8fe8', ink: '#2a6fc0', q: 3 }, { name: 'Epický', color: '#a259d9', ink: '#8a3fc4', q: 5.5 }, { name: 'Legendární', color: '#f08a24', ink: '#b8610f', q: 8 }];
+  { name: 'Vzácný', color: '#3b8fe8', ink: '#2a6fc0', q: 3 }, { name: 'Epický', color: '#a259d9', ink: '#8a3fc4', q: 6 }, { name: 'Legendární', color: '#f08a24', ink: '#b8610f', q: 11 }];
 export const EPIC = 4, LEGENDARY = 5;
 export const AFFIX = { atk: 'útok', hp: 'životy', def: 'obrana', coin: 'coiny', crit: 'kritický zásah', luck: 'štěstí' };
 const AFFIX_BASE = { atk: 4, hp: 5, def: 6, coin: 10, crit: 2, luck: 6 };
@@ -92,8 +92,8 @@ const LEGEND = {
   weapon: ['Budíkobijec', 'Zítrákova zhouba', 'Poslední výmluva'], shield: ['Hradba klidu'], helm: ['Koruna jitra'], armor: ['Kabát vytrvalosti'], gloves: ['Ruce, co dělají'],
   belt: ['Plášť pevné vůle'], boots: ['Boty prvního kroku'], amulet: ['Oko úsvitu'], ring: ['Prsten slibu'], talisman: ['Štěstí připravených'] };
 const called = (slot, tier, [noun, g]) => slot === 'belt' ? CAPES[tier] : `${TIERS[tier].adj[g]} ${noun}`;
-/** Kvalita kusu od příšery: skoro samé braky. */
-export const rollRarity = (r = Math.random, luck = 0) => { const x = r() / (1 + luck); return x < .01 ? 3 : x < .1 ? 2 : x < .45 ? 1 : 0; };
+/** Kvalita kusu od příšery: skoro samé braky, ale stát se může cokoli. */
+export const rollRarity = (r = Math.random, luck = 0) => { const x = r() / (1 + luck); return x < .003 ? 5 : x < .015 ? 4 : x < .05 ? 3 : x < .15 ? 2 : x < .5 ? 1 : 0; };
 export function makeItem(tier, { r = Math.random, luck = 0, slot, rar } = {}) {
   slot ||= pick(SLOT_KEYS, r); rar ??= rollRarity(r, luck); const n = pick(NOUN[slot], r), it = { id: uid(), slot, icon: n[2], tier, rar, name: rar === LEGENDARY ? pick(LEGEND[slot], r) : called(slot, tier, n) };
   if (rar > 2) { const own = SLOTS[slot].stat, pool = Object.keys(AFFIX).filter(k => k !== own); it.af = {}; for (let i = 0; i < rar - 2; i++) { const k = pool.splice(Math.floor(r() * pool.length), 1)[0]; it.af[k] = Math.round(AFFIX_BASE[k] * (1 + (rar - 3) * .35)); } }
@@ -125,8 +125,9 @@ export const canWear = (it, level) => level >= TIERS[it.tier].lv;
 export const UP_OVER = 5;
 export const upCost = (slot, n) => Math.round((10 + 4.3 * n) * SLOTS[slot].size);
 const scaleOf = tier => coinScale(TIERS[tier].lv);
-/** Vyrobit kus na prázdné místo, nebo překovat ten svůj na lepší materiál. */
-export const forgeCost = (slot, tier) => ({ coins: Math.round(40 * SLOTS[slot].size * scaleOf(tier)), mat: Math.round(15 * SLOTS[slot].size) });
+/** Vyrobit kus na prázdné místo, nebo překovat ten svůj na lepší materiál. Čím lepší kvalita, tím víc práce: legendární kus z minulé mapy se proto vyplatí chvíli donosit. */
+const CRAFT = [1, 1, 1.1, 1.2, 1.5, 2];
+export const forgeCost = (slot, tier, rar = 1) => ({ coins: Math.round(40 * SLOTS[slot].size * scaleOf(tier) * CRAFT[rar]), mat: Math.round(15 * SLOTS[slot].size * CRAFT[rar]) });
 export const offerPrice = it => Math.round(45 * SLOTS[it.slot].size * scaleOf(it.tier) * [.6, 1, 1.9, 4.6, 15, 42][it.rar]);
 export const sellPrice = it => Math.max(1, Math.round(4 * scaleOf(it.tier) * [.5, 1, 2, 5, 14, 40][it.rar]));
 /** Výměna: vzácný a lepší kus za stejně dobrý na jiné místo. Spojení: tři stejně dobré za jeden lepší. */
@@ -201,8 +202,8 @@ export const ZONES = [
 ];
 ZONES.forEach((z, i) => { z.tier = i + 1; });
 export const TOWN = { name: 'Městečko' };
-/** Jakou výbavu hra čeká na dané úrovni: materiál i s vylepšením a obvyklou kvalitou (vychází ze simulace postupu). */
-export const gearAt = l => l < 11 ? 1.45 * l - .9 : 15 + 1.25 * (l - 11);
+/** Jakou výbavu hra čeká na dané úrovni: materiál i s vylepšením a obvyklou kvalitou (vychází ze simulace postupu). Od druhé mapy počítá s tím, že epických a legendárních kusů přibývá. */
+export const gearAt = l => l < 11 ? 1.45 * l - .9 : 15 + 1.25 * (l - 11) + 4.5 * (1 - 2 ** ((11 - l) / 6));
 /** Co hrdinovi postupně přidají přídavky na výbavě, mazlíček a trénink z úkolů (taky ze simulace). */
 const extra = l => 1 + Math.min(.22, .0075 * Math.max(0, l - 10));
 /** Průměrný hrdina dané úrovně s danou výbavou. Podle něj jsou nastavené všechny příšery. */
@@ -318,17 +319,24 @@ export const dailyReward = level => ({ coins: Math.round(40 * coinScale(level)),
 export const CHEST = [{ name: 'Denní truhla', icon: 'chest0', coins: 90, xp: 400, mat: 5, potions: 0 }, { name: 'Zlatá truhla', icon: 'chest2', coins: 240, xp: 700, mat: 14, potions: 1 }, { name: 'Legendární truhla', icon: 'chest3', coins: 480, xp: 1200, mat: 24, potions: 2 }];
 export const chestKind = streak => streak > 0 && streak % 30 === 0 ? 2 : streak > 0 && streak % 7 === 0 ? 1 : 0;
 export const daysToGold = streak => 7 - streak % 7;
-/** Šance na epický kus roste s každou truhlou, ve které nebyl (dry), takže nikdo nečeká donekonečna. */
-export const epicChance = (kind, dry = 0, luck = 0) => kind === 2 ? 1 : Math.min(1, ((kind ? .3 : .025) + Math.max(0, dry - 2) * .018) * (1 + luck * .5));
-export function chestRarity(kind, { dry = 0, luck = 0, r = Math.random } = {}) {
-  if (kind === 2) return LEGENDARY; const x = r(), e = epicChance(kind, dry, luck); if (x < e * .08) return LEGENDARY; if (x < e) return EPIC; if (kind) return 3;
-  const y = r() / (1 + luck * .5); return y < .12 ? 3 : y < .34 ? 2 : y < .7 ? 1 : 0;
-}
+/** Šance na něco opravdu dobrého (epické nebo legendární) v denní truhle podle toho, kolik splněných dní už nic takového nepadlo. Sedmá truhla ho má jisté. */
+export const GOODIES = [.06, .1, .17, .28, .45, .7, 1];
+/** Jaká část dobrých kusů je legendární: z denní truhly, ze zlaté, od bosse mapy a ve výloze u kupce. */
+export const TOP = { chest: .25, gold: .35, boss: .25, shop: .2 };
+/** Zlatá truhla má dobrý kus jistý, legendární truhla rovnou legendární. */
+export const epicChance = (kind, dry = 0, luck = 0) => kind ? 1 : Math.min(1, GOODIES[Math.min(dry, GOODIES.length - 1)] * (1 + luck * .5));
 /** Pravděpodobnost jednotlivých kvalit, tak jak ji ukazuje zavřená truhla. */
 export function chestOdds(kind, { dry = 0, luck = 0 } = {}) {
-  if (kind === 2) return [0, 0, 0, 0, 0, 1]; const e = epicChance(kind, dry, luck), leg = e * .08, rest = 1 - e; if (kind) return [0, 0, 0, rest, e - leg, leg];
-  const c = [.12, .34, .7].map(v => Math.min(1, v * (1 + luck * .5))); return [rest * (1 - c[2]), rest * (c[2] - c[1]), rest * (c[1] - c[0]), rest * c[0], e - leg, leg];
+  const e = epicChance(kind, dry, luck), leg = kind === 2 ? 1 : e * (kind ? TOP.gold : TOP.chest), rest = 1 - e, c = [.12, .34, .7].map(v => Math.min(1, v * (1 + luck * .5)));
+  return [rest * (1 - c[2]), rest * (c[2] - c[1]), rest * (c[1] - c[0]), rest * c[0], e - leg, leg];
 }
+/** Vylosuje kvalitu podle tabulky šancí. */
+export const rollOf = (odds, r = Math.random) => { let x = r(); for (let q = 5; q > 0; q--) if ((x -= odds[q]) < 0) return q; return 0; };
+export const chestRarity = (kind, { dry = 0, luck = 0, r = Math.random } = {}) => rollOf(chestOdds(kind, { dry, luck }), r);
+/** První porážka náčelníka: slíbený kus, občas ale padne něco mnohem lepšího. Boss mapy má epický kus jistý. */
+export const campOdds = c => c === CAMPS ? [0, 0, 0, 0, 1 - TOP.boss, TOP.boss] : c > 3 ? [0, 0, 0, .94, .045, .015] : [0, 0, .94, 0, .045, .015];
+/** Podzemí: každé páté patro kus jako z čerstvé denní truhly, každé desáté vzácný a s třetinovou šancí něco lepšího. */
+export const towerOdds = (f, luck = 0) => f % 10 ? chestOdds(0, { luck }) : [0, 0, 0, .7, .22, .08];
 /** Kam kus z truhly padne: spíš na místo, kde hrdinovi něco chybí. */
 export function luckySlot(gear, rar, r = Math.random) { const w = SLOT_KEYS.map(k => !gear[k] ? 4 : gear[k].rar < Math.min(rar, 3) ? 3 : gear[k].rar >= rar && rar >= EPIC ? .4 : 1); let x = r() * w.reduce((a, b) => a + b); return SLOT_KEYS[w.findIndex(v => (x -= v) < 0)] || SLOT_KEYS[0]; }
 export function chestLoot({ level, tier, kind = 0, luck = 0, dry = 0, gear = {}, r = Math.random }) {

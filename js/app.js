@@ -17,6 +17,7 @@ import './fights.js';
 import './play.js';
 import './wins.js';
 import { banner } from './lab.js';
+import { box } from './items.js';
 import { lookForm, lookTo } from './hero.js';
 
 // ---------- První spuštění: jméno, vzhled, první úkoly ----------
@@ -48,8 +49,12 @@ function newDay() {
 A['lab-day'] = () => { closeSheet(); S.trial.day++; show('ukoly'); newDay(); hud(); };
 /** Jednou po přechodu ze starší verze: co je jinak. */
 function whatsNew() {
-  if (S.seen.v4 !== 0) return; const { pay, up } = S.seen; S.seen.v4 = 1; delete S.seen.pay; delete S.seen.up; St.save(1);
+  const { v4, v5, pay, up } = S.seen; if (v4 !== 0 && v5 !== 0) return; S.seen.v4 = S.seen.v5 = 1; delete S.seen.pay; delete S.seen.up; St.save(1); if (v4 !== 0) return betterLoot();
   soon(() => open(`<div class="loot"><div class="rays">${heroView(S.look, S.gear, { k: 3, h: 40, joy: 1 })}</div><h2>Co je nového</h2>${pay ? `<div class="prize">${up ? `<span class="tag big">${ico('star', 2)}+${pl(up, 'úroveň', 'úrovně', 'úrovní')}</span>` : ''}<span class="tag big">${ico('coin', 2)}+${pay}</span></div>` : ''}</div><div class="steps">${[['heart', 'Dobytý tábor ti doplní životy a už zůstane tvůj.'], ['potion', 'Po pádu tě vrátí do hry lektvar. Jeden denně je za úkoly.'], ['stairs', 'Podzemí a denní boss životy neberou. Máš tři pokusy denně.'], ['coin', 'Tlačítko Farmit vrátí příšery do dobytých táborů. A coinů je víc.']].map(([i, t]) => `<div><span class="ic">${ico(i, 3)}</span><p>${t}</p></div>`).join('')}</div><button class="btn green wide" data-a="close">Vyrazit</button>`, { mid: 1, label: 'Co je nového' }));
+}
+/** Novinka v5: dobrá výbava padá častěji a déle vydrží. */
+function betterLoot() {
+  const sword = (tier, rar) => box({ slot: 'weapon', icon: 'sword', name: '', tier, rar }); soon(() => open(`<div class="loot"><div class="rays">${ico('chest2', 7)}</div><h2>Lepší kořist</h2></div><div class="steps">${[[ico('chest1', 3), 'Epické a legendární kusy padají častěji. Šanci vidíš na truhle.'], [ico('chest2', 3), 'Zlatá truhla má dobrý kus jistý a počká na tebe.']].map(([i, t]) => `<div><span class="ic">${i}</span><p>${t}</p></div>`).join('')}</div><div class="beats">${sword(1, 5)}<b>›</b>${sword(3, 1)}<p>Legendární kus z 1. mapy porazí i obyčejný ze 3. mapy.</p></div><button class="btn green wide" data-a="close">Super</button>`, { mid: 1, label: 'Lepší kořist' }));
 }
 /** Svět se připraví na pozadí, aby se otevřel hned. */
 const later = () => setTimeout(() => World.isRunning() || World.prepare(), 1200);

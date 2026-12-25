@@ -14,10 +14,10 @@ export function fresh() {
     v: 4, name: '', look: { hair: 0, skin: 0, cloth: 0, long: 0, hat: '' }, created: R.dayKey(), lastDay: R.dayKey(),
     xp: 0, coins: 20, potions: 2, hp: 1, attr: { sil: 0, vit: 0, kaz: 0, mys: 0, srd: 0 },
     habits: [], todos: [], log: {}, streak: 0, best: 0, shields: 1,
-    gear: R.starterGear(), up: {}, bag: [], mats: Array(9).fill(0), dry: 0, elix: {}, pets: ['egg'], pet: 'egg',
+    gear: R.starterGear(), up: {}, bag: [], mats: Array(9).fill(0), dry: 2, hold: 0, elix: {}, pets: ['egg'], pet: 'egg',
     world: { zone: -1, x: 0, y: 0, prog: Array(8).fill(0), farm: 0, grit: 0, down: { day: '', list: [], mobs: {} } }, tower: 1,
     shop: { day: '', items: [], potions: 0, week: '', epic: null }, ach: {}, friends: [], focus: null,
-    stats: { done: 0, good: 0, perfect: 0, kills: 0, deaths: 0, duels: 0, epic: 0, legend: 0, coins: 0, back: 0, focus: 0, mobs: {} }, set: { sound: 1, music: 0, badge: 0, hand: 'l' }, seen: { v4: 1 },
+    stats: { done: 0, good: 0, perfect: 0, kills: 0, deaths: 0, duels: 0, epic: 0, legend: 0, coins: 0, back: 0, focus: 0, mobs: {} }, set: { sound: 1, music: 0, badge: 0, hand: 'l' }, seen: { v4: 1, v5: 1 },
     push: { on: 0, am: 1, pm: 1, amAt: '08:00', pmAt: '20:00', srv: '' },
   };
 }
@@ -29,8 +29,8 @@ const tx = async (store, mode, f) => { const d = await db(); return new Promise(
 export const keep = async (k, v) => { if (!trial) await tx('kv', 'readwrite', s => s.put(v, k)).catch(() => { }); };
 const plain = o => o && typeof o === 'object' && !Array.isArray(o);
 function merge(a, b) { for (const k in b) if (plain(b[k]) && plain(a[k])) merge(a[k], b[k]); else a[k] = b[k]; return a; }
-/** Doplní do uložené hry vše, co v ní chybí. Výbava se nemíchá se startovní. */
-function adopt(d) { const s = fresh(), gear = d.gear; merge(s, d); if (gear) s.gear = { ...Object.fromEntries(R.SLOT_KEYS.map(k => [k, null])), ...gear }; return s; }
+/** Doplní do uložené hry vše, co v ní chybí. Výbava se nemíchá se startovní. Kdo hrál ještě s malými šancemi na dobrou výbavu (před v5), má do příští truhly náskok. */
+function adopt(d) { const s = fresh(), gear = d.gear; merge(s, d); if (gear) s.gear = { ...Object.fromEntries(R.SLOT_KEYS.map(k => [k, null])), ...gear }; if (d.seen?.v5 === undefined) { s.seen.v5 = 0; s.dry = Math.max(s.dry, 3); } return s; }
 
 /** Vrátí datum založení úkolům, kterým ho dřívější verze při úpravě smazala (zmizely tím ze seznamu). */
 function mend() {
@@ -132,7 +132,7 @@ export function rollover() {
       dayLog(k).sum = [p.done, p.total];
       if (R.goodDay(p.done, p.total)) { S.streak++; S.stats.good++; S.best = Math.max(S.best, S.streak); if (S.streak % 7 === 0) S.shields = Math.min(R.SHIELDS_MAX, S.shields + 1); }
       else if (S.streak > 0 && S.shields > 0) { S.shields--; shield = true; } else S.streak = 0;
-      if (p.done === p.total) S.stats.perfect++;
+      if (p.done === p.total) S.stats.perfect++; if (R.goodDay(p.done, p.total) && !dayLog(k).chest) { S.dry++; S.hold = Math.max(S.hold, R.chestKind(S.streak)); }
     }
     rep = { day: k, ...p, streak: S.streak, shield: shield || rep?.shield, lost: rep?.lost || (before > 0 && S.streak === 0 && p.total > 0 ? before : 0) };
     k = R.addDays(k, 1);
@@ -197,18 +197,30 @@ export function removeTask(t) { if (isTodo(t)) S.todos = S.todos.filter(x => x !
 
 // ---------- Denní truhla ----------
 export const tierNow = () => R.topZone(S) + 1;
-export const chest = () => ({ open: !!S.log[today()]?.chest, ready: !S.log[today()]?.chest && allDone(), kind: R.chestKind(streakNow()) });
-export function openChest() { const c = chest(); if (!c.ready) return null; dayLog().chest = 1; const out = R.chestLoot({ level: level(), tier: craftTier(), kind: c.kind, luck: stats().luck, dry: S.dry, gear: S.gear }), g = gain(out); S.dry = out.item.rar >= R.EPIC ? 0 : S.dry + 1; save(); return { ...out, kind: c.kind, ...g }; }
+/** Truhla, kterou dá den po dnech série (ahead = kolikátý den odteď). */
+const chestOn = ahead => R.chestKind(S.streak + 1 + ahead);
+/** Dnešní truhla. Zlatá nebo legendární, na kterou v její den nedošlo, počká na nejbližší den, kdy bude hotovo všechno (S.hold). */
+export const chest = () => ({ open: !!S.log[today()]?.chest, ready: !S.log[today()]?.chest && allDone(), kind: S.hold || chestOn(0) });
+/** Nejbližší truhly, když se bude plnit všechno a nic epického mezitím nepadne: [{ k: den, kind, p: šance }]. Poslední je ta, která ho má jistý. */
+export function chestAhead() {
+  const luck = stats().luck, out = [], skip = chest().open ? 1 : 0; let hold = S.hold;
+  for (let i = 0; i < 9 && !(out.at(-1)?.p >= 1); i++) { const own = chestOn(i + skip), kind = hold || own; hold = hold ? own : 0; out.push({ k: R.addDays(today(), i + skip), kind, p: R.epicChance(kind, S.dry + i, luck) }); } return out;
+}
+/** S.dry = kolik splněných dní už z truhly nic epického nepadlo. Každý takový den zvedá šanci. */
+export function openChest() {
+  const c = chest(); if (!c.ready) return null; dayLog().chest = 1; const out = R.chestLoot({ level: level(), tier: craftTier(), kind: c.kind, luck: stats().luck, dry: S.dry, gear: S.gear }), g = gain(out);
+  S.dry = out.item.rar >= R.EPIC ? 0 : S.dry + 1; S.hold = S.hold ? chestOn(0) : 0; save(); return { ...out, kind: c.kind, ...g };
+}
 export const bossOpen = () => todayGood();
 export const bossBeaten = () => S.log[today()]?.boss === 1;
 
 // ---------- Obchody ----------
 const monday = () => R.addDays(today(), -R.dow(today()));
-/** Kupec: každý den čtyři jiné kusy a na celý týden jeden epický ve výloze. */
+/** Kupec: každý den čtyři jiné kusy a na celý týden jeden epický ve výloze, čas od času legendární. */
 export function shop() {
   const t = craftTier();
   if (S.shop.day !== today()) { const r = R.rngFrom(R.hash('s' + today() + S.created)), sl = [...R.SLOT_KEYS]; for (let i = sl.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sl[i], sl[j]] = [sl[j], sl[i]]; } Object.assign(S.shop, { day: today(), potions: 0, items: sl.map((slot, i) => R.makeItem(t, { r, slot, rar: i === 0 ? 3 : r() < .4 ? 2 : 1 })).sort((a, b) => better(b) - better(a) || b.rar - a.rar).slice(0, 4) }); save(1); }
-  if (S.shop.week !== monday()) { const r = R.rngFrom(R.hash('w' + monday() + S.created)); S.shop.week = monday(); S.shop.epic = R.makeItem(t, { r, slot: R.luckySlot(S.gear, R.EPIC, r), rar: R.EPIC }); save(1); }
+  if (S.shop.week !== monday()) { const r = R.rngFrom(R.hash('w' + monday() + S.created)); S.shop.week = monday(); const rar = r() < R.TOP.shop ? R.LEGENDARY : R.EPIC; S.shop.epic = R.makeItem(t, { r, slot: R.luckySlot(S.gear, rar, r), rar }); save(1); }
   return S.shop;
 }
 const pay = c => S.coins >= c && ((S.coins -= c), true);
@@ -236,7 +248,7 @@ export function upgradeAll() { const p = upPlan(); if (!p.n) return 0; S.coins -
 export const craftTier = () => { let t = tierNow(); while (t > 1 && R.TIERS[t].lv > level()) t--; return t; };
 /** Co by kovář na tom místě udělal: na prázdné místo vyrobí obyčejný kus, jinak překove ten můj na lepší materiál a kvalita zůstane. */
 export function work(slot) {
-  const t = craftTier(), it = S.gear[slot]; if (it?.rar && it.tier >= t) return null; const cost = R.forgeCost(slot, t);
+  const t = craftTier(), it = S.gear[slot]; if (it?.rar && it.tier >= t) return null; const cost = R.forgeCost(slot, t, it?.rar);
   return { make: !it, tier: t, ...cost, item: it ? R.reforged(it, t) : { ...R.makeItem(t, { r: R.rngFrom(R.hash(slot + t + today())), slot, rar: 1 }), id: 'made' }, ok: S.coins >= cost.coins && S.mats[t] >= cost.mat };
 }
 export function forge(slot) { const w = work(slot); if (!w?.ok) return null; S.coins -= w.coins; S.mats[w.tier] -= w.mat; S.gear[slot] = w.item; if (w.make) w.item.id = R.uid(); save(); return w.item; }
@@ -275,13 +287,13 @@ export const farmable = z => z < 0 ? [] : Array.from({ length: S.world.prog[z] }
 export const setFarm = on => { S.world.farm = on ? 1 : 0; save(1); };
 /** Kolik coinů dá hrdinovi celý tábor, když ho vyčistí znovu. */
 export const campPay = (z, c, h = stats()) => Math.round(R.campCoins(z, c, h.level) * h.coin);
-/** Porážka náčelníka nebo bosse. Napoprvé otevře další část mapy, dá výbavu (z bosse epickou) a doplní životy. */
+/** Porážka náčelníka nebo bosse. Napoprvé otevře další část mapy, dá výbavu (z bosse aspoň epickou) a doplní životy. */
 export function conquer(z, c) {
   down().list.push(`${z}-${c}`); const first = S.world.prog[z] === c, Z = R.ZONES[z], boss = c === R.CAMPS, K = boss ? R.BOSS : R.CHIEF, lv = boss ? Z.bossLv : Z.lv[c] + 1, h = stats(); if (first) { S.world.prog[z]++; S.world.grit = 0; }
-  const item = !first ? null : boss ? R.makeItem(Z.tier, { slot: R.luckySlot(S.gear, R.EPIC), rar: R.EPIC }) : R.makeItem(Z.tier, { slot: Z.loot[c], rar: c > 3 ? 3 : 2 });
+  const rar = R.rollOf(R.campOdds(c)), item = first ? R.makeItem(Z.tier, { slot: boss ? R.luckySlot(S.gear, rar) : Z.loot[c], rar }) : null;
   const out = { xp: first ? K.first : K.xp, coins: Math.round((first ? K.prize : K.coins * R.pay(lv, h.level)) * R.coinScale(lv) * h.coin), mat: boss ? first ? 14 : 8 : first ? 8 : 4, tier: Z.tier, item, heal: first ? 1 : 0 }; S.stats.kills++; const g = gain(out); save(1); return { ...out, first, ...g };
 }
-export function towerWin() { const f = S.tower++, w = R.towerReward(f), out = { ...w, item: w.item ? R.makeItem(w.tier, { rar: R.chestRarity(f % 10 ? 0 : 1, { luck: stats().luck }) }) : null }, g = gain(out); save(); return { ...out, ...g }; }
+export function towerWin() { const f = S.tower++, w = R.towerReward(f), out = { ...w, item: w.item ? R.makeItem(w.tier, { rar: R.rollOf(R.towerOdds(f, stats().luck)) }) : null }, g = gain(out); save(); return { ...out, ...g }; }
 export function dailyWin() { dayLog().boss = 1; const out = { ...R.dailyReward(level()), tier: tierNow() }, g = gain(out); save(); return { ...out, ...g }; }
 
 // ---------- Úspěchy a ozdoby ----------

@@ -9,12 +9,14 @@ Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Spln�
 
 ## Jak hra funguje
 
-- **Úkoly:** jeden seznam na dnešek, jedna truhla za splnění všeho. Den platí do série od 60 % a s tím přijde i lektvar. Úkoly dávají skoro 90 % zkušeností a zhruba polovinu coinů.
+- **Úkoly:** jeden seznam na dnešek, jedna truhla za splnění všeho. Každý sedmý den série je zlatá a počká, dokud se neotevře. Den platí do série od 60 % a s tím přijde i lektvar. Úkoly dávají skoro 90 % zkušeností a zhruba polovinu coinů.
 - **Svět:** městečko a 8 map, na každé 6 očíslovaných táborů a boss. Na nový tábor se jde s plnými životy: porážka náčelníka je doplní, příšery kolem zmizí a už se nevrátí.
 - **Pád:** hrdina má nula životů a vrátí se k poslednímu dobytému táboru. Životy doplní lektvar (jeden denně za úkoly, dva jdou koupit), nebo nový den ve 4:00. Každý pád v novém táboře přidá 6 % k útoku, dokud tábor nepadne.
 - **Farmení:** tlačítko vrátí příšery do dobytých táborů, každý jde projít jednou denně. Jeden tábor zaplatí zhruba jeden lektvar.
-- **Výbava:** 10 míst, 8 materiálů a 6 kvalit od mizerné po legendární. Všechno je vidět na hrdinovi a od vzácné kvality to září.
-- **Kvalita:** jen padá nebo se kupuje. Většinou je to brak, šance na epický kus ale s každou denní truhlou roste. Dobrý kus se neztratí: kovář ho překove na lepší materiál, jde vyměnit na jiné místo a tři stejně dobré se spojí v jeden lepší.
+- **Výbava:** 10 míst, 8 materiálů a 6 kvalit od mizerné po legendární. Materiál patří k mapě, kvalita je náhoda. Všechno je vidět na hrdinovi a od vzácné kvality to září.
+- **Síla kusu:** sčítá materiál a kvalitu. Epický kus porazí obyčejný z další mapy, legendární i ten o dvě mapy dál.
+- **Kvalita:** jen padá nebo se kupuje. Kdo plní všechny úkoly, tomu z denní truhly padne epický nebo legendární kus zhruba jednou za tři dny, nejpozději za týden. Šance s každým splněným dnem roste a je napsaná na truhle. Zlatá truhla a boss mapy dají dobrý kus vždycky.
+- **Dobrý kus se neztratí:** kovář ho překove na lepší materiál a kvalita zůstane, jde vyměnit na jiné místo a tři stejně dobré se spojí v jeden lepší.
 - **Vylepšení:** stojí jen coiny a patří k místu, takže platí i pro další kusy. Nejvýš o pět stupňů nad úroveň hrdiny.
 - **Oheň za patami:** odměna za sérii, kterou nejde koupit ani vybojovat. Od 3 dnů jiskry, od 7 ohnivá stopa, od 30 modrá a od 100 hvězdná.
 - **Souboje:** denní boss, podzemí a aréna přátel přes kódy. Bojuje se vždy s plnou silou a životů ve světě se to netýká. Podzemí i denní boss mají tři pokusy denně, výhra se nepočítá.

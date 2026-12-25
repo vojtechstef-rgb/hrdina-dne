@@ -1,6 +1,6 @@
 # Hrdina dne
 
-Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Splněný úkol dá zkušenosti, coiny a lektvar. Životy se ve světě samy nedoplňují a z příšer skoro nic nekápne, takže hrdina sílí hlavně tím, co se povede ve skutečnosti.
+Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Splněné úkoly dají zkušenosti, coiny a lektvar na další pokus. Každý den se tak dá přijít, něco vylepšit a zkusit o jeden tábor dál.
 
 - **Hrát:** https://vojtechstef-rgb.github.io/hrdina-dne/ (iPhone: Safari → Sdílet → Přidat na plochu)
 - **Bez závislostí:** čisté HTML, CSS a JavaScript. Grafika i zvuky vznikají v kódu.
@@ -8,13 +8,15 @@ Pixelové RPG do telefonu, které pohání skutečné každodenní úkoly. Spln�
 
 ## Jak hra funguje
 
-- **Úkoly:** jeden seznam na dnešek, jedna truhla za splnění všeho. Den platí do série od 60 %. Dávají přes 90 % zkušeností i většinu coinů.
-- **Svět:** městečko a 8 map, na každé 6 očíslovaných táborů a boss. Náčelník tábora otevírá cestu dál. Plné životy přijdou každý den ve 4:00, odpočet je v horní liště.
+- **Úkoly:** jeden seznam na dnešek, jedna truhla za splnění všeho. Den platí do série od 60 % a s tím přijde i lektvar. Úkoly dávají skoro 90 % zkušeností a zhruba polovinu coinů.
+- **Svět:** městečko a 8 map, na každé 6 očíslovaných táborů a boss. Na nový tábor se jde s plnými životy: porážka náčelníka je doplní, příšery kolem zmizí a už se nevrátí.
+- **Pád:** hrdina má nula životů a vrátí se k poslednímu dobytému táboru. Životy doplní lektvar (jeden denně za úkoly, dva jdou koupit), nebo nový den ve 4:00. Každý pád v novém táboře přidá 6 % k útoku, dokud tábor nepadne.
+- **Farmení:** tlačítko vrátí příšery do dobytých táborů, každý jde projít jednou denně. Jeden tábor zaplatí zhruba jeden lektvar.
 - **Výbava:** 10 míst, 8 materiálů a 6 kvalit od mizerné po legendární. Všechno je vidět na hrdinovi a od vzácné kvality to září.
 - **Kvalita:** jen padá nebo se kupuje. Většinou je to brak, šance na epický kus ale s každou denní truhlou roste. Dobrý kus se neztratí: kovář ho překove na lepší materiál, jde vyměnit na jiné místo a tři stejně dobré se spojí v jeden lepší.
-- **Vylepšení:** stojí jen coiny a patří k místu, takže platí i pro další kusy.
+- **Vylepšení:** stojí jen coiny a patří k místu, takže platí i pro další kusy. Nejvýš o pět stupňů nad úroveň hrdiny.
 - **Oheň za patami:** odměna za sérii, kterou nejde koupit ani vybojovat. Od 3 dnů jiskry, od 7 ohnivá stopa, od 30 modrá a od 100 hvězdná.
-- **Souboje:** denní boss, podzemí a aréna přátel přes kódy.
+- **Souboje:** denní boss, podzemí a aréna přátel přes kódy. Bojuje se vždy s plnou silou a životů ve světě se to netýká. Podzemí i denní boss mají tři pokusy denně, výhra se nepočítá.
 
 ## Upozornění do telefonu
 

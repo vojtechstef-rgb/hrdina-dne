@@ -45,8 +45,8 @@ function newDay() {
 }
 /** Jednou po přechodu ze starší verze: co je jinak. */
 function whatsNew() {
-  if (S.seen.v3 !== 0) return; S.seen.v3 = 1; St.save(1);
-  soon(() => open(`<div class="loot"><div class="rays">${heroView(S.look, S.gear, { k: 3, h: 40, joy: 1 })}</div><h2>Co je nového</h2></div><div class="steps">${[['hero', 'Výbavu je na hrdinovi vidět. Lepší kvalita víc září.'], ['chest0', 'V denní truhle je vždy kus výbavy, občas epický.'], ['skull', 'Mapa je těžší. Hrdina roste hlavně z úkolů.'], ['moon', 'Nahoře běží čas do plných životů.']].map(([i, t]) => `<div><span class="ic">${ico(i, 3)}</span><p>${t}</p></div>`).join('')}</div><button class="btn green wide" data-a="close">Vyrazit</button>`, { mid: 1, label: 'Co je nového' }));
+  if (S.seen.v4 !== 0) return; const { pay, up } = S.seen; S.seen.v4 = 1; delete S.seen.pay; delete S.seen.up; St.save(1);
+  soon(() => open(`<div class="loot"><div class="rays">${heroView(S.look, S.gear, { k: 3, h: 40, joy: 1 })}</div><h2>Co je nového</h2>${pay ? `<div class="prize">${up ? `<span class="tag big">${ico('star', 2)}+${pl(up, 'úroveň', 'úrovně', 'úrovní')}</span>` : ''}<span class="tag big">${ico('coin', 2)}+${pay}</span></div>` : ''}</div><div class="steps">${[['heart', 'Dobytý tábor ti doplní životy a už zůstane tvůj.'], ['potion', 'Po pádu tě vrátí do hry lektvar. Jeden denně je za úkoly.'], ['stairs', 'Podzemí a denní boss životy neberou. Máš tři pokusy denně.'], ['coin', 'Tlačítko Farmit vrátí příšery do dobytých táborů. A coinů je víc.']].map(([i, t]) => `<div><span class="ic">${ico(i, 3)}</span><p>${t}</p></div>`).join('')}</div><button class="btn green wide" data-a="close">Vyrazit</button>`, { mid: 1, label: 'Co je nového' }));
 }
 /** Svět se připraví na pozadí, aby se otevřel hned. */
 const later = () => setTimeout(() => World.isRunning() || World.prepare(), 1200);

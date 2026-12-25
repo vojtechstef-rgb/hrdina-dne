@@ -19,10 +19,12 @@ const redo = () => { after(); draw(1); };
 
 // ---------- Kovář: moje výbava, u vybraného místa vylepšení a práce s materiálem ----------
 function smith() {
-  const t = St.craftTier(), it = S.gear[sel], n = St.upOf(sel), own = S.mats.map((n, i) => [i, n]).filter(([i, n]) => i && (n || i === t));
+  const t = St.craftTier(), it = S.gear[sel], n = St.upOf(sel), own = S.mats.map((n, i) => [i, n]).filter(([i, n]) => i && (n || i === t)), all = St.upPlan();
   return `<div class="grid5">${R.SLOT_KEYS.map(k => box(S.gear[k], { slot: k, a: `smith-s:${k}`, on: k === sel, val: 1, mark: St.work(k)?.ok ? UP : '' })).join('')}</div><div class="mats">${own.map(([i, n]) => `<span>${ico(Sp.matIcon(i), 2)}${n}</span>`).join('')}</div>
-  <div class="well"><div class="row"><h3 class="grow">${it ? `${esc(it.name)}${n ? ` +${n}` : ''}` : R.SLOTS[sel].name}</h3>${it ? quality(it) : '<span class="muted">nic</span>'}</div>${it ? `<div class="chips">${gives(it)}</div>` : ''}${workBtn(sel)}${upBtn(sel)}</div>`;
+  <div class="well"><div class="row"><h3 class="grow">${it ? `${esc(it.name)}${n ? ` +${n}` : ''}` : R.SLOTS[sel].name}</h3>${it ? quality(it) : '<span class="muted">nic</span>'}</div>${it ? `<div class="chips">${gives(it)}</div>` : ''}${workBtn(sel)}${upBtn(sel)}</div>${all.n > 1 ? `<button class="btn plain wide deal" data-a="up-all"><span>Vylepšit všude ${all.n}×</span><span class="pr">${price(all.coins)}</span></button>` : ''}`;
 }
+/** Všechno najednou: utratí coiny rovnoměrně za nejlevnější vylepšení a ukáže, o kolik hrdina zesílil. */
+A['up-all'] = () => { const a = St.stats(); if (!St.upgradeAll()) return; const b = St.stats(); haptic(); sfx('crit'); redo(); document.querySelectorAll('.sheet .slot').forEach((e, i) => { e.style.animationDelay = `${i * 45}ms`; e.classList.add('hitit'); }); toast('', { html: `${ico('sword', 2)}+${b.atk - a.atk} ${ico('heart', 2)}+${b.hp - a.hp}` }); };
 A['smith-s'] = k => { sel = k; sfx('tap'); draw(1); };
 A.smith = k => { const inside = document.querySelector('.tabs4'); if (k) sel = k; cur = 'smith'; draw(!!inside); };
 
@@ -30,7 +32,7 @@ A.smith = k => { const inside = document.querySelector('.tabs4'); if (k) sel = k
 const ware = (img, name, sub, btn) => `<div class="ware"><span class="im">${img}</span><div class="grow"><h3>${name}</h3><div class="chips">${sub}</div></div>${btn}</div>`, buy = (a, p, no) => `<button class="btn gold small" data-a="${a}" ${no || S.coins < p ? 'disabled' : ''}>${ico('coin', 2)}${p}</button>`, done = t => `<span class="own">${ico('check', 2)}${t}</span>`;
 function magic() {
   const l = St.level(), left = St.potionsLeft(), T = St.today(), full = S.potions >= R.POTION_MAX;
-  return `<div class="list">${ware(ico('potion', 3), `Lektvar <small>${S.potions}/${R.POTION_MAX}</small>`, `<span class="chip up">${ico('heart', 1)}+${Math.round(St.stats().hp * R.POTION_HEAL)}</span><span class="muted">${left ? `dnes ještě ${left}` : 'zase zítra'}</span>`, buy('buy-po', St.potionCost(), !left || full))}
+  return `<div class="list">${ware(ico('potion', 3), `Lektvar <small>${S.potions}/${R.POTION_MAX}</small>`, `<span class="chip up">${ico('heart', 1)}plné životy</span><span class="muted">${left ? `dnes ještě ${left}` : 'zase zítra'}</span>`, buy('buy-po', St.potionCost(), !left || full))}
   ${Object.entries(R.ELIXIR).map(([k, e]) => ware(ico(e.icon, 3), e.name, S.elix[k] === T ? '<span class="muted">do konce dne</span>' : `${diff(R.heroStats({ ...S, elix: { ...S.elix, [k]: T } }, T))}<span class="muted">na den</span>`, S.elix[k] === T ? done('') : buy(`buy-el:${k}`, R.elixirPrice(l)))).join('')}
   ${ware(ico('shield', 3), `Štít série <small>${S.shields}/${R.SHIELDS_MAX}</small>`, '<span class="muted">zachrání jeden den</span>', S.shields >= R.SHIELDS_MAX ? done('') : buy('buy-sh', R.shieldPrice(l)))}</div>`;
 }

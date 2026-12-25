@@ -29,18 +29,28 @@ export function hud() {
   const h = $('#hud'); if (h.hidden || !S?.name) return; const l = R.levelOf(S.xp), v = St.life();
   if (!h.firstChild) { faceKey = ''; h.innerHTML = `<button class="face" data-a="tab:hrdina" aria-label="Hrdina"><span></span><b></b></button><button class="grow bars" data-a="life" aria-label="Životy"><span class="hpb"><i></i><b></b><em>${ico('moon', 1)}<u></u></em></span><span class="xpb"><i></i></span></button><button class="pill" id="p-po" data-a="drink" aria-label="Vypít lektvar">${ico('potion', 2)}<b></b></button><div class="pill" id="p-co">${ico('coin', 2)}<b></b></div>`; }
   const k = JSON.stringify([S.look, Sp.wearing(S.gear)]); if (k !== faceKey) { faceKey = k; $('.face span', h).innerHTML = faceImg(S.look, S.gear); }
-  const set = (s, t) => { const e = $(s, h); if (e.textContent !== t) e.textContent = t; }; set('.face b', `${l.level}`); set('.hpb b', `${v.hp}/${v.max}`); set('#p-po b', `${S.potions}`); set('#p-co b', short(S.coins)); $('.hpb i', h).style.width = 100 * v.hp / v.max + '%'; $('.xpb i', h).style.width = 100 * l.have / l.need + '%'; $('.hpb', h).classList.toggle('low', S.hp < .3); $('#p-po', h).classList.toggle('off', !S.potions || S.hp >= 1); $('.hpb', h).classList.toggle('hurt', v.hp < v.max); set('.hpb u', clock(St.untilDawn()));
+  const set = (s, t) => { const e = $(s, h); if (e.textContent !== t) e.textContent = t; }; set('.face b', `${l.level}`); set('.hpb b', `${v.hp}/${v.max}`); set('#p-po b', `${S.potions}`); set('#p-co b', short(S.coins)); $('.hpb i', h).style.width = 100 * v.hp / v.max + '%'; $('.xpb i', h).style.width = 100 * l.have / l.need + '%'; $('.hpb', h).classList.toggle('low', S.hp < .3); $('.hpb', h).classList.toggle('none', S.hp <= 0); $('#p-po', h).classList.toggle('off', !S.potions || S.hp >= 1); $('.hpb', h).classList.toggle('hurt', v.hp < v.max); set('.hpb u', clock(St.untilDawn()));
 }
 /** Zbývající čas jako 6:12. */
 const clock = ms => { const m = Math.ceil(ms / 6e4); return `${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`; };
 /** Kdy budou životy zase plné: ve 4 ráno začíná nový den. */
 export const dawn = () => { const m = Math.ceil(St.untilDawn() / 6e4), h = m / 60 | 0; return `<div class="dawn">${ico('moon', 2)}<span>Plné za</span><b>${h ? `${h} h ` : ''}${m % 60} min</b></div>`; };
-/** Jak se dají doplnit životy hned: lektvar, nebo další splněný úkol. */
-export const cures = (drink = 'cure') => { const p = St.progress(), l = p.total - p.done; return `${S.potions ? `<button class="btn wide" data-a="${drink}">${ico('potion', 2)}Vypít lektvar (${S.potions})</button>` : ''}${l ? `<button class="btn ${S.potions ? 'plain' : 'green'} wide" data-a="tab:ukoly">${ico('list', 2)}Splnit úkol<span class="pr">${ico('potion', 2)}+1</span></button>` : !S.potions ? `<button class="btn plain wide" data-a="shop:magic">${ico('cauldron', 2)}Čaroobchod</button>` : ''}`; };
-A.life = (_, __, keep) => { const v = St.life(), full = v.hp >= v.max; open(`<div class="loot"><div class="bigheart ${full ? '' : 'low'}">${ico('heart', 9)}<b>${v.hp}</b></div><h2>${full ? 'Plné životy' : `${v.hp} z ${v.max}`}</h2>${full ? '' : dawn()}</div>${full ? '' : cures()}<button class="btn ${full ? 'gold' : 'plain'} wide" data-a="close">Zavřít</button>`, { mid: 1, label: 'Životy', keep }); };
-/** Lektvar z listu. Uprostřed boje pro něj platí stejná prodleva jako pro tlačítko ve světě. */
-A.cure = () => { const run = World.isRunning(), duel = run && World.w.foe && !World.w.foe.dead, f = run ? World.drink() || (!duel && St.drink()) : St.drink(); if (!f) return toast('Chvilku vydrž.', { icon: 'potion' }); if (!run) sfx('heal'); hud(); A.life(0, 0, 1); };
-A.drink = () => { const f = World.isRunning() ? World.drink() : St.drink(); if (!f) return void (World.isRunning() && World.cds.drink > 0 || toast(S.potions ? 'Životy máš plné.' : 'Lektvary došly.', S.potions ? { icon: 'heart' } : { icon: 'potion', btn: 'Koupit', act: () => A.shop('magic') })); if (!World.isRunning()) sfx('heal'); hud(); };
+/** Kolik úkolů chybí k dnešnímu lektvaru zdarma. 0 = dnes už přišel, nebo není co plnit. */
+const toPotion = () => { const p = St.progress(); return St.potionDue() && p.total ? Math.max(0, R.needForGood(p.total) - p.done) : 0; };
+/** Lektvar jde vypít hned: ten z batohu, nebo se rovnou koupí. */
+export const potionNow = () => S.potions ? { a: 'cure', label: 'Vypít lektvar', n: S.potions } : St.potionsLeft() ? { a: 'cure:buy', label: 'Koupit a vypít', cost: St.potionCost(), no: S.coins < St.potionCost() } : null;
+/** Jak se dají doplnit životy: lektvar z batohu, lektvar z krámu, nebo ten za úkoly. */
+export const cures = () => {
+  const q = potionNow(), n = toPotion();
+  return `${q ? `<button class="btn green wide" data-a="${q.a}" ${q.no ? 'disabled' : ''}>${ico('potion', 2)}${q.label}${q.cost ? `<span class="pr">${ico('coin', 2)}${q.cost}</span>` : ` (${q.n})`}</button>` : ''}${n && !S.potions ? `<button class="btn ${!q || q.no ? 'gold' : 'plain'} wide" data-a="tab:ukoly">${ico('list', 2)}Ještě ${pl(n, 'úkol', 'úkoly', 'úkolů')}<span class="pr">${ico('potion', 2)}+1</span></button>` : ''}`;
+};
+A.life = () => { const v = St.life(), full = v.hp >= v.max, duel = World.duel(); open(`<div class="loot"><div class="bigheart ${full ? '' : 'low'}">${ico('heart', 9)}<b>${v.hp}</b></div><h2>${full ? 'Plné životy' : v.hp ? `${v.hp} z ${v.max}` : 'Bez životů'}</h2>${full ? '' : dawn()}</div>${full || duel ? '' : cures()}<button class="btn ${full ? 'gold' : 'plain'} wide" data-a="close">Zavřít</button>`, { mid: 1, label: 'Životy' }); };
+/** Vypije lektvar. Ve světě se nejdřív zavře okno, aby bylo vidět, jak hrdina ožije. */
+A.cure = buy => {
+  if (World.duel()) return toast('V souboji s náčelníkem se nepije.', { icon: 'potion' }); if (S.hp >= 1) return closeSheet(); if (buy && !S.potions) { if (!St.buyPotion()) return; sfx('coin'); }
+  closeSheet(); if (World.isRunning()) World.drink(); else if (St.drink()) { sfx('heal'); toast('Plné životy', { icon: 'heart' }); } after();
+};
+A.drink = () => World.duel() ? toast('V souboji s náčelníkem se nepije.', { icon: 'potion' }) : S.hp >= 1 ? toast('Životy máš plné.', { icon: 'heart' }) : S.potions ? A.cure() : A.life();
 
 // ---------- Záložky ----------
 const TABS = [['ukoly', 'Úkoly', 'list'], ['svet', 'Svět', 'map'], ['souboje', 'Souboje', 'duel'], ['hrdina', 'Hrdina', 'hero'], ['uspechy', 'Úspěchy', 'trophy']];

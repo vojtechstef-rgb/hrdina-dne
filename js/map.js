@@ -78,9 +78,18 @@ export function zoneMap(z) {
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const k = I(x, y), n = [1, -1, W, -W].filter(d => T[k + d] === T[k]).length; if ((T[k] === WATER && n < 2) || (T[k] === WALL && L.wall === 'cliff' && n < 1)) T[k] = G; }
   // nepřátelé: rozeseti po území, u tábora dvojice stráží
   const camps = C.slice(1, 7).map(([x, y], c) => ({ c, x, y })), far = (k, [x, y], d) => Math.hypot(k % W - x, (k / W | 0) - y) > d, spots = [];
-  for (let i = 0; i < 7; i++) { const ok = q.filter(k => reg[k] === i && T[k] === G && far(k, C[i], i ? 7.5 : 4) && pass.every(p => far(k, p, 4)) && far(k, exit, 7)), used = [], want = i ? 9 : 5; let g = 0; while (used.length < want && g++ < 1500 && ok.length) { const k = ok[r() * ok.length | 0]; if (used.every(u => Math.hypot(u % W - k % W, (u / W | 0) - (k / W | 0)) >= (g < 900 ? 4.6 : 3))) used.push(k); } used.forEach((k, j) => spots.push({ k, c: Math.max(0, i - 1), first: i === 0, mix: j % 4 === 3 })); }
+  for (let i = 0; i < 7; i++) { const ok = q.filter(k => reg[k] === i && T[k] === G && far(k, C[i], i ? 7.5 : 4) && pass.every(p => far(k, p, 4)) && far(k, exit, 7)), used = [], want = i ? 9 : 5; let g = 0; while (used.length < want && g++ < 1500 && ok.length) { const k = ok[r() * ok.length | 0]; if (used.every(u => Math.hypot(u % W - k % W, (u / W | 0) - (k / W | 0)) >= (g < 900 ? 4.6 : 3))) used.push(k); }
+    used.forEach((k, j) => spots.push({ k, c: Math.max(0, i - 1), first: i === 0, mix: j % 4 === 3 })); }
   const m = { z, W, H, T, V, reg, gates, camps, spots, entry: C[0], exit, arena: C[7], lake: C[8], props: [], lights: [], L, U: new Uint8Array(W * H) };
-  scatter(m, r, ok => far(ok, C[7], 9) && C.every((c, i) => far(ok, c, i === 0 ? 4 : 7)) && pass.every(p => far(ok, p, 4.5)) && spots.every(s => s.k !== ok)); dress(m, r); return m;
+  scatter(m, r, ok => far(ok, C[7], 9) && C.every((c, i) => far(ok, c, i === 0 ? 4 : 7)) && pass.every(p => far(ok, p, 4.5)) && spots.every(s => s.k !== ok)); dress(m, r); seat(m, C, pass); return m;
+}
+/** Stromy a voda mohly příšeru odříznout. Kdo má zavřenou cestu k táboru, posadí se na nejbližší volné místo, kam se dojít dá. */
+function seat({ T, W, reg, spots }, C, pass) {
+  const gap = (a, b) => Math.hypot(a % W - b % W, (a / W | 0) - (b / W | 0)), at = ([x, y]) => y * W + x;
+  for (let i = 0; i < 7; i++) {
+    const home = at(C[i]), way = new Set([home]); for (const k of way) for (const d of [1, -1, W, -W]) if (reg[k + d] === i && [G, PATH, STONE].includes(T[k + d])) way.add(k + d);
+    for (const s of spots) if (reg[s.k] === i && !way.has(s.k)) { const free = [...way].filter(k => T[k] === G && gap(k, home) > 6 && pass.every(p => gap(k, at(p)) > 4) && spots.every(o => gap(o.k, k) >= 3.5)).sort((a, b) => gap(a, s.k) - gap(b, s.k)); if (free.length) s.k = free[0]; }
+  }
 }
 /** Osamělé stromy, keře a kameny uvnitř území, aby louka nebyla prázdná. */
 function scatter(m, r, ok) {

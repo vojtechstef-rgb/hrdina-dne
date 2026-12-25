@@ -81,7 +81,7 @@ function drawMob(w, m) {
   if (m.st === 'cast') { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .5; const r = 30 - m.t * 24; g.drawImage(glow([255, 200, 120]), X(m.x - r), Y(m.y - H / 2 - r), r * 2 * S2, r * 2 * S2); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   g.drawImage(c, X(m.x - W / 2 + lx), Y(y), Math.round(W * S2), Math.round(H * S2)); g.globalAlpha = 1; if (m.dead) return;
   if (m.st === 'sleep' && m.boss) label('z', m.x + W * .4, y + 4 - Math.sin(time * 2) * 2, '#a8d8f0', 9); if (m.see > 0) label('!', m.x, y - 2, '#ff5a4a', 13); if (m === w.foe) return; const far = Math.hypot(m.x - w.hero.x, m.y - w.hero.y); if (m.hp >= m.max && far > 74) return;
-  const dg = R.danger(m.lv, w.stats.level), top = y - 5; if (m.k > 1) { label(m.boss ? '' : m.name, m.x, top - 5, '#ffe27a', 8); label(`${m.lv}`, m.x, top + 3, LEVEL[dg], 8); return; }
+  const dg = R.danger(m.lv, w.might), top = y - 5; if (m.k > 1) { label(m.boss ? '' : m.name, m.x, top - 5, '#ffe27a', 8); label(`${m.lv}`, m.x, top + 3, LEVEL[dg], 8); return; }
   if (m.hp < m.max) { rect(INK, m.x - 9, top, 18, 4); rect('#5a2a3a', m.x - 8, top + 1, 16, 2); rect(dg ? '#f05444' : '#b8b2c6', m.x - 8, top + 1, 16 * Math.max(0, m.hp / m.max), 2); label(`${m.lv}`, m.x - 14, top + 4, LEVEL[dg], 8); } else label(`${m.lv}`, m.x, top + 4, LEVEL[dg], 8, R.clamp(((dg > 1 ? 130 : 74) - far) / 14, 0, 1));
 }
 const STEP = ['a', 'i', 'b', 'i'], gait = u => u.moving ? STEP[Math.floor(u.walk) % 4] : 'i', wave = u => Math.floor(time * (u.moving ? 7 : 2.4)) % 4;
@@ -91,9 +91,15 @@ function drawHero(w) {
   const h = w.hero, H = w.fig, x = Math.round((h.x - ox) * S2), y = Math.round((h.y - oy) * S2);
   if (h.dead) { const c = H.at('ri0').c, q = Math.min(1, (1.8 - h.dead) * 4); g.save(); g.translate(x, y - 3 * S2); g.rotate(-Math.PI / 2 * q); g.drawImage(c, -24 * S2, -40 * S2, 48 * S2, 48 * S2); g.restore(); return; }
   const f = gait(h), key = h.dir + f + wave(h), hop = h.moving && f !== 'i' ? 1 : 0, sw = h.swing > 0 || h.spin > 0, turn = sw ? h.spin > 0 ? h.spin * 32 : h.ang - w.hold.arc * 1.15 + (1 - h.swing / .2) * w.hold.arc * 2.3 : null; w.pose = { key, x, y, hop, breath: !h.moving && Math.sin(time * 2.6) > .3 ? 1 : 0, sw };
-  for (const q of w.ghosts) { g.globalAlpha = q.t * 1.6; img(H.at(q.k).ghost, q.x - 24, q.y - 44); } g.globalAlpha = 1; cast(H.at(key), h.x, h.y);
+  for (const q of w.ghosts) { g.globalAlpha = q.t * 1.6; img(H.at(q.k).ghost, q.x - 24, q.y - 44); } g.globalAlpha = 1; if (w.ghost) return spirit(H, key, x, y, hop); cast(H.at(key), h.x, h.y);
   if (h.rage > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .5 + Math.sin(time * 14) * .12; g.drawImage(glow([255, 110, 40]), X(h.x - 26), Y(h.y - 37), 52 * S2, 52 * S2); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   if (sw && h.dir === 'u') slash(w); Sp.paint(g, H, key, x, y, S2, { t: time, hop, breath: w.pose.breath, hit: h.hurt > 0, turn, low: !quality, alpha: h.inv > .5 && h.inv < 1.3 && Math.sin(time * 30) > 0 ? .5 : 1 }); if (sw && h.dir !== 'u') slash(w);
+}
+/** Bez životů je z hrdiny duch: průsvitný, bez stínu, v modré záři se vznáší nad zemí. */
+let pale = new WeakMap();
+function spirit(H, key, x, y, hop) {
+  const q = H.at(key), up = Math.round((2 + Math.sin(time * 2.2) * 1.5) * S2), a = .5 + Math.sin(time * 1.7) * .08; let c = pale.get(q.c); if (!c) pale.set(q.c, c = tint(q.c, '#9fd0ff', .55));
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = .34 + Math.sin(time * 1.7) * .06; const r = 24 * S2; g.drawImage(glow([110, 170, 255]), x - r, y - 12 * S2 - up - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over'; g.globalAlpha = a; g.drawImage(c, x - 24 * S2, y - (44 + hop) * S2 - up, 48 * S2, 48 * S2); g.globalAlpha = 1;
 }
 /** Stopa po máchnutí: srpek, u epických a legendárních zbraní barevný a s jiskrami. */
 function slash(w) {
@@ -127,13 +133,13 @@ function ambient(w) { const a = w.map.L.amb, z = w.zone; if (!a) return sky(day)
 function lights(w) {
   const am = ambient(w), dim = 1 - (am[0] + am[1] + am[2]) / 765; if (dim < .02) return; const m = w.map, h = w.hero, x = lg; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.fillStyle = `rgb(${am.map(Math.round)})`; x.fillRect(0, 0, lc.width, lc.height); x.globalCompositeOperation = 'lighten'; const halo = [];
   const lamp = (px, py, r, col, k, f) => { if (px < ox - r || px > ox + vw + r || py < oy - r || py > oy + vh + r) return; const q = f ? 1 + Math.sin(time * 9 + px) * .04 + Math.sin(time * 23 + py) * .03 : 1, R2 = r * q; x.globalAlpha = Math.min(1, k * (.5 + dim)); x.drawImage(glow(col), (px - ox - R2) / 3, (py - oy - R2) / 3, R2 * 2 / 3, R2 * 2 / 3); if (r < 60 || f) halo.push([px, py, R2 * .5, col, k * dim * (f ? .42 : .2)]); };
-  for (const l of m.lights) lamp(l.x, l.y, l.r, l.col, l.k, l.f); if (!h.dead) lamp(h.x, h.y - 8, w.zone < 0 ? 52 : 104, [255, 228, 186], .8); const fx = w.fig.fx, au = fx.light || fx.body || (w.fig.wp.rar > 3 ? w.fig.wp.rar : 0); if (au && !h.dead) lamp(h.x, h.y - 11, fx.light ? 46 : 32, Sp.AURA[au], .85, 1); for (const q of w.steps) q.f ? lamp(q.x, q.y - 4, 20, BURN[q.f][0], Math.min(1, q.t * 1.4), 1) : lamp(q.x, q.y, 9, Sp.AURA[q.r], q.t * .7); for (const [a, b] of w.zone < 0 ? [] : fires(w)) lamp(a, b - 8, 84, [255, 180, 90], 1, 1);
+  for (const l of m.lights) lamp(l.x, l.y, l.r, l.col, l.k, l.f); if (!h.dead) lamp(h.x, h.y - 8, w.zone < 0 ? 52 : 104, [255, 228, 186], .8); const fx = w.fig.fx, au = fx.light || fx.body || (w.fig.wp.rar > 3 ? w.fig.wp.rar : 0); if (au && !h.dead && !w.ghost) lamp(h.x, h.y - 11, fx.light ? 46 : 32, Sp.AURA[au], .85, 1); for (const q of w.steps) q.f ? lamp(q.x, q.y - 4, 20, BURN[q.f][0], Math.min(1, q.t * 1.4), 1) : lamp(q.x, q.y, 9, Sp.AURA[q.r], q.t * .7); for (const [a, b] of w.zone < 0 ? [] : fires(w)) lamp(a, b - 8, 84, [255, 180, 90], 1, 1);
   for (const q of m.gates) for (const [a, b] of q.posts) lamp(a, b - 16, 44, [255, 180, 90], .9, 1); for (const q of w.act) if (q.glow) lamp(q.x, q.y - 8, 30, R.hash(q.glow) ? hexRGB(q.glow) : DAY, .8); for (const s of w.shots) lamp(s.x, s.y, 20, hexRGB(s.col), .9); if (h.rage > 0) lamp(h.x, h.y - 8, 50, [255, 120, 50], .9, 1); if (w.pet?.sp && w.pet.awake && w.fiery) lamp(w.pet.x, w.pet.y - 6, 30, [255, 170, 80], .8, 1); for (const d of w.drops) if (d.type === 'item') lamp(d.x, d.y - 8, 30, hexRGB(R.RAR[d.it.rar].color), .9);
   g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'multiply'; g.drawImage(lc, 0, 0, lc.width * 3 * S2, lc.height * 3 * S2); if (quality) { g.globalCompositeOperation = 'lighter'; for (const [a, b, r, col, k] of halo) { g.globalAlpha = Math.min(.6, k); g.drawImage(glow(col), (a - ox - r) * S2, (b - oy - r) * S2, r * 2 * S2, r * 2 * S2); } } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = false; embers(w);
 }
 /** Oheň svítí i ve tmě: plameny se po setmění dokreslí ještě jednou v plné barvě. */
 function embers(w) {
-  const h0 = w.hero, q0 = w.pose; if (!h0.dead && q0 && !q0.sw && !w.hid) Sp.paintLit(g, w.fig, q0.key, q0.x, q0.y, S2, { t: time, hop: q0.hop, breath: q0.breath });
+  const h0 = w.hero, q0 = w.pose; if (!h0.dead && !w.ghost && q0 && !q0.sw && !w.hid) Sp.paintLit(g, w.fig, q0.key, q0.x, q0.y, S2, { t: time, hop: q0.hop, breath: q0.breath });
   const A = need(), h = w.hero, hidden = (x, y) => [h, w.pet, ...w.act].some(q => q.y > y && q.y < y + 22 && Math.abs(q.x - x) < 14), flame = (f, x, y) => { if (seen(x, y) && !hidden(x, y)) img(f[Math.floor(time * 10 + x) % 6], x - f[0].width / 2, y); };
   for (const [x, y] of fires(w)) flame(A.fires.big, x, y - A.fires.big[0].height - 1); for (const q of w.map.gates) for (const [x, y] of q.posts) flame(A.fires.small, x, y - A.torch.height - A.fires.small[0].height + 5); for (const [x, y] of w.map.torches || []) flame(A.fires.small, x, y - A.torch.height - A.fires.small[0].height + 5); for (const [x, y, k] of w.map.fires || []) { const f = A.fires[k > .9 ? 'mid' : 'small']; flame(f, x, y - f[0].height + 1); }
 }
@@ -147,7 +153,7 @@ function gather(w) {
   for (let i = from(m.props, oy - 2, p => p.y); i < m.props.length && m.props[i].y < oy + vh + 100; i++) { const p = m.props[i], c = p.c, a = c.width / 2; if (p.x + a < ox || p.x - a > ox + vw || p.y - c.height > oy + vh) continue; const hide = p.tall && p.y > h.y + 1 && p.y - c.height * .9 < h.y - 4 && Math.abs(p.x - h.x) < a * .85; if (hide) w.hid = true; p.a = (p.a ?? 1) + ((hide ? .4 : 1) - (p.a ?? 1)) * .18; put(p.y, 0, p); }
   if (quality) for (let i = from(m.tufts, oy, t => t[1]); i < m.tufts.length && m.tufts[i][1] < oy + vh + 16; i++) if (m.tufts[i][0] > ox - 8 && m.tufts[i][0] < ox + vw + 8) put(m.tufts[i][1], 1, m.tufts[i]);
   for (const q of m.gates) { if (!seen(q.X, q.Y, 50)) continue; if (!q.open || q.sink > 0 && q.sink < 1) q.stakes.forEach(([x, y], i) => put(y, 2, [x, y, i], q.sink || 0)); for (const p of q.posts) put(p[1], 3, p); } if (m.torches) for (const t of m.torches) if (seen(...t)) put(t[1] + 1, 3, t);
-  const prog = R.clamp(w.prog ?? 0, 0, 7); for (const c of m.camps) if (seen(c.X, c.Y, 60)) { put(c.fire[1] + 2, 4, c.fire); put(c.flag[1], 5, c.flag, prog > c.c ? A.flags[c.c] ||= P.banner(c.c + 1, w.flag || '#3b8fe8') : A.foeFlag[c.c]); }
+  const prog = R.clamp(w.prog ?? 0, 0, 7); for (const c of m.camps) if (seen(c.X, c.Y, 60)) { put(c.fire[1] + 2, 4, c.fire); put(c.flag[1], 5, c.flag, prog > c.c && !w.live.includes(c.c) ? A.flags[c.c] ||= P.banner(c.c + 1, w.flag || '#3b8fe8') : A.foeFlag[c.c]); }
   for (const f of m.fires || []) if (seen(f[0], f[1])) put(f[3] + .5, 6, f); if (w.zone < 0) { put(m.bonfire[1] + 2, 4, m.bonfire); if (m.tree) put(m.tree[1], 7, m.tree); if (m.blades) put(m.blades[2] + 1, 8, m.blades); if (m.clock) put(m.clock[2] + 1, 9, m.clock); for (const b of m.bunting || []) put(b[1] - 8, 10, b); for (const f of w.folk) if (seen(f.x, f.y)) put(f.y, 11, f); for (const p of w.pen) put(p.y, 12, p); for (const p of w.hens) put(p.y, 13, p); }
   for (const q of w.steps) if (seen(q.x, q.y)) put(q.y - 3, q.f ? 20 : 19, q); for (const q of w.mobs) if ((!q.dead || q.dead < 1) && seen(q.x, q.y, 40)) put(q.y, 14, q); put(h.y, 15); put(w.pet.y - .1, 16); for (const d of w.drops) put(d.y, 17, d); for (const b of w.birds) if (!b.fly) put(b.y, 18, b);
   const list = L.slice(0, n).sort((a, b) => a.y - b.y); for (const e of list) paintOne(w, e, A);
@@ -207,11 +213,11 @@ function overlay(w, look) {
   if (w.matUp && !h.dead) { const c = Sp.iconCanvas(Sp.matIcon(w.matUp.tier)), a = Math.min(1, w.matUp.t * 3), y = h.y - 34; g.globalAlpha = a; img(c, h.x - 12, y - c.height / 2); g.globalAlpha = 1; label(`${w.matUp.n}`, h.x + 7, y + 4, '#fff6e0', 9, a); }
   if (w.glow > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = w.glow * .7; const r = 60 + (1 - w.glow) * 60; g.drawImage(glow([190, 255, 120]), X(h.x - r), Y(h.y - 8 - r), r * 2 * S2, r * 2 * S2); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   if (w.foe && !w.foe.dead && !h.dead) { const b = w.foe, W = vw * .66, x = ox + (vw - W) / 2, y = oy + hudPx * D / S2 + 14; label(b.name, ox + vw / 2, y - 3, '#fff6e0', 10); rect(INK, x - 1, y, W + 2, 7); rect('#5a2a3a', x, y + 1, W, 5); rect('#e8455a', x, y + 1, W * Math.max(0, b.hp / b.max), 5); rect('#ff9aa8', x, y + 1, W * Math.max(0, b.hp / b.max), 1); }
-  if (w.low && !h.dead) { g.globalAlpha = .3 + .14 * Math.sin(time * 5); g.globalCompositeOperation = 'source-over'; g.drawImage(redVig(), 0, 0, cvs.width, cvs.height); g.globalAlpha = 1; }
+  if ((w.low || w.ghost) && !h.dead) { g.globalAlpha = w.ghost ? .5 : .3 + .14 * Math.sin(time * 5); g.imageSmoothingEnabled = true; g.drawImage(w.ghost ? coldVig() : redVig(), 0, 0, cvs.width, cvs.height); g.imageSmoothingEnabled = false; g.globalAlpha = 1; }
   if (h.dead) { g.fillStyle = `rgba(40,8,24,${Math.min(.55, (1.8 - h.dead) * .4)})`; g.fillRect(0, 0, cvs.width, cvs.height); }
   if (w.fade) { const t = w.fade.t, k = t < .3 ? 1 - t / .3 : (t - .3) / .35, r = Math.max(0, k) ** 1.5 * Math.hypot(vw, vh) * .62 * S2; g.fillStyle = '#140d1c'; g.beginPath(); g.rect(0, 0, cvs.width, cvs.height); g.arc((h.x - ox) * S2, (h.y - 8 - oy) * S2, r, 0, TAU, true); g.fill('evenodd'); }
 }
-let red = null; const redVig = () => red ||= tint(vignette(), '#d8203a');
+let red = null, cold = null; const redVig = () => red ||= tint(vignette(), '#d8203a'), coldVig = () => cold ||= tint(vignette(), '#3a5a9a');
 /** Hlídá plynulost: když telefon nestíhá, ubere nejdřív ostrost a pak světla. */
 function watch(raw) { if (!raw || raw > .25) return; slow = slow * .96 + raw * .04; if (slow > .028 && quality && performance.now() - since > 2500) { quality--; slow = .016; since = performance.now() - 1000; resize(); } }
 export const info = () => ({ quality, S2, vw, vh, slow, day, drawn: n });

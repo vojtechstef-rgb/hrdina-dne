@@ -31,7 +31,7 @@ export const versus = (it, btn = '') => `<div class="vsi">${box(S.gear[it.slot],
 
 // ---------- Práce kováře: stejná tlačítka v kovárně i v detailu nošeného kusu ----------
 export function upBtn(slot) {
-  const it = S.gear[slot], n = St.upOf(slot); if (!it) return ''; if (n >= St.level()) return `<button class="btn wide" disabled>${ico('lock', 2)}+${n + 1} od úrovně ${n + 1}</button>`;
+  const it = S.gear[slot], n = St.upOf(slot); if (!it) return ''; if (n >= St.level() + R.UP_OVER) return `<button class="btn wide" disabled>${ico('lock', 2)}+${n + 1} od úrovně ${n + 1 - R.UP_OVER}</button>`;
   return `<button class="btn blue wide deal" data-a="up:${slot}" ${St.canUp(slot) ? '' : 'disabled'}><span>Vylepšit na +${n + 1}<span class="chips">${change(it, slot, n + 1)}</span></span><span class="pr">${price(R.upCost(slot, n))}</span></button>`;
 }
 export function workBtn(slot) {

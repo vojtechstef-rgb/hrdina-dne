@@ -17,8 +17,8 @@ export const dow = k => (parseDay(k).getDay() + 6) % 7; // 0 = pondělí
 export const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 
 // ---------- Úrovně ----------
-/** Do desáté úrovně jde růst rychle, pak se ustálí zhruba na jedné úrovni za dva dny. Úkol dá stovky XP, příšera dvě. */
-export const xpNeed = l => l < 10 ? 600 + 270 * (l - 1) : 2950 + 55 * (l - 10);
+/** Do desáté úrovně jde růst rychle, pak se ustálí zhruba na dvou úrovních za tři dny. Úkol dá stovky XP, příšera dvě. */
+export const xpNeed = l => l < 10 ? 540 + 170 * (l - 1) : 2050 + 6 * (l - 10);
 export const levelOf = xp => { let l = 1; while (xp >= xpNeed(l)) { xp -= xpNeed(l); l++; } return { level: l, have: Math.floor(xp), need: xpNeed(l) }; };
 export const xpTotal = level => { let s = 0; for (let l = 1; l < level; l++) s += xpNeed(l); return s; };
 /** Ceny i výdělky rostou stejným tempem, takže coin má pořád podobnou hodnotu. */
@@ -41,7 +41,7 @@ export const STAT = {
 export const statText = (k, v) => `${STAT[k].pct ? Math.round(v * 10) / 10 : Math.round(v)}`.replace('.', ',') + (STAT[k].pct ? ' %' : '');
 
 // ---------- Odměny za skutečný život ----------
-export const DIFF = { 1: { name: 'Lehký', xp: 120, coins: 9, potions: 1 }, 2: { name: 'Střední', xp: 200, coins: 15, potions: 1 }, 3: { name: 'Těžký', xp: 320, coins: 24, potions: 1 } };
+export const DIFF = { 1: { name: 'Lehký', xp: 120, coins: 15 }, 2: { name: 'Střední', xp: 200, coins: 25 }, 3: { name: 'Těžký', xp: 320, coins: 40 } };
 export const streakBonus = s => Math.min(0.3, s * 0.02);
 export const FULL_REWARDS_PER_DAY = 8;
 export const BONUS = { back: 0.5, onTime: 0.2, photo: 0.2, focus: 0.2 };
@@ -49,7 +49,7 @@ export const BONUS = { back: 0.5, onTime: 0.2, photo: 0.2, focus: 0.2 };
 export function taskReward({ diff, level, streak = 0, onTime, photo, doneToday = 0, back, focus }) {
   const d = DIFF[diff] || DIFF[2], over = doneToday >= FULL_REWARDS_PER_DAY;
   const m = (1 + streakBonus(streak) + (onTime ? BONUS.onTime : 0) + (photo ? BONUS.photo : 0) + (back ? BONUS.back : 0) + (focus ? BONUS.focus : 0)) * (over ? 0.25 : 1);
-  return { xp: Math.round(d.xp * m), coins: Math.round(d.coins * coinScale(level) * m), potions: over ? 0 : d.potions, attr: over ? 0 : diff };
+  return { xp: Math.round(d.xp * m), coins: Math.round(d.coins * coinScale(level) * m), attr: over ? 0 : diff };
 }
 /** Den se počítá do série, když je splněno aspoň 60 % úkolů. */
 export const GOOD = 0.6;
@@ -121,8 +121,9 @@ export function itemValue(it, n = 0) {
 export const itemScore = it => it ? itemLevel(it) + .7 * Object.keys(it.af || {}).length : -9;
 /** Unese hrdina tenhle kus? */
 export const canWear = (it, level) => level >= TIERS[it.tier].lv;
-/** Vylepšit jde nejvýš na tolik, jakou má hrdina úroveň. */
-export const upCost = (slot, n) => Math.round((10 + 3.8 * n) * SLOTS[slot].size);
+/** Vylepšit jde nejvýš o tolik stupňů nad úroveň hrdiny. Kdo si přivydělá farmením, může být o kus napřed. */
+export const UP_OVER = 5;
+export const upCost = (slot, n) => Math.round((10 + 4.3 * n) * SLOTS[slot].size);
 const scaleOf = tier => coinScale(TIERS[tier].lv);
 /** Vyrobit kus na prázdné místo, nebo překovat ten svůj na lepší materiál. */
 export const forgeCost = (slot, tier) => ({ coins: Math.round(40 * SLOTS[slot].size * scaleOf(tier)), mat: Math.round(15 * SLOTS[slot].size) });
@@ -166,10 +167,13 @@ export const attrGives = (k, v) => ({ sil: Math.round(4.4 * v), vit: 10 * v, kaz
 export const power = s => Math.round(Math.sqrt(s.atk * (1 + s.crit * (s.critDmg - 1)) * s.hp / (1 - s.red)));
 
 // ---------- Lektvary a kouzla ----------
-export const POTION_MAX = 10, POTION_HEAL = .35, POTIONS_PER_DAY = 3;
+/** Lektvar doplní všechny životy, je to tedy jeden pokus navíc. Každý povedený den dá jeden, dva se dají koupit. */
+export const POTION_MAX = 5, POTIONS_PER_DAY = 2;
 export const ELIXIR = { atk: { name: 'Elixír síly', text: '+15 % útok do konce dne', add: 15, icon: 'elix0' }, hp: { name: 'Elixír výdrže', text: '+15 % životy do konce dne', add: 15, icon: 'elix1' }, luck: { name: 'Elixír štěstí', text: '+30 % štěstí do konce dne', add: 30, icon: 'elix2' } };
-/** Lektvar je hlavně odměna za úkol. V obchodě je drahý a každý další ten den stojí dvakrát tolik. */
-export const potionPrice = (level, bought = 0) => Math.round(45 * coinScale(level)) * 2 ** bought;
+/** První lektvar stojí zhruba tolik, co vydělá jeden tábor při farmení. */
+export const potionPrice = (level, bought = 0) => Math.round((bought ? 60 : 40) * coinScale(level));
+/** Kolikrát za den jde prohrát v podzemí a s denním bossem. Výhra pokus nestojí. */
+export const TRIES = 3;
 export const elixirPrice = level => Math.round(55 * coinScale(level));
 export const shieldPrice = level => Math.round(200 * coinScale(level));
 export const SHIELDS_MAX = 2;
@@ -178,7 +182,7 @@ export const SHIELDS_MAX = 2;
 // Každá mapa má šest táborů. Náčelník hlídá palisádu k dalšímu a při první porážce dá výbavu na dané místo.
 export const CAMPS = 6;
 export const ZONES = [
-  { name: 'Slunná louka', lv: [1, 3, 5, 6, 8, 10], boss: 'boar', bossLv: 11, loot: ['gloves', 'weapon', 'boots', 'helm', 'armor', 'ring'],
+  { name: 'Slunná louka', lv: [1, 3, 5, 7, 8, 9], boss: 'boar', bossLv: 11, loot: ['gloves', 'weapon', 'boots', 'helm', 'armor', 'ring'],
     mobs: ['hare', 'goose', 'hedgehog', 'wasp', 'fox', 'scarecrow'], chiefs: ['Zajíc Skokan', 'Husa Kejhalka', 'Ježek Bodlák', 'Sršní královna', 'Lišák Filuta', 'Strašák Vrzal'] },
   { name: 'Šeptavý les', lv: [12, 13, 14, 15, 16, 17], boss: 'bear', bossLv: 18, loot: ['weapon', 'shield', 'belt', 'boots', 'armor', 'amulet'],
     mobs: ['shroom', 'beetle', 'spider', 'badger', 'wolf', 'treant'], chiefs: ['Muchomůr Děda', 'Roháč Klepeto', 'Pavoučice Tkadlena', 'Jezevec Rváč', 'Vlk Samotář', 'Pařez Praotec'] },
@@ -199,18 +203,43 @@ ZONES.forEach((z, i) => { z.tier = i + 1; });
 export const TOWN = { name: 'Městečko' };
 /** Jakou výbavu hra čeká na dané úrovni: materiál i s vylepšením a obvyklou kvalitou (vychází ze simulace postupu). */
 export const gearAt = l => l < 11 ? 1.45 * l - .9 : 15 + 1.25 * (l - 11);
+/** Co hrdinovi postupně přidají přídavky na výbavě, mazlíček a trénink z úkolů (taky ze simulace). */
+const extra = l => 1 + Math.min(.22, .0075 * Math.max(0, l - 10));
 /** Průměrný hrdina dané úrovně s danou výbavou. Podle něj jsou nastavené všechny příšery. */
-const ref = (l, g) => ({ atk: (16 + 4.4 * l + CURVE.atk(g)) * 1.05, hp: 60 + 10 * l + CURVE.hp(g) });
+const ref = (l, g) => ({ atk: (16 + 4.4 * l + CURVE.atk(g)) * 1.05 * extra(l), hp: (60 + 10 * l + CURVE.hp(g)) * extra(l) });
 export const mobStats = (lv, g = gearAt(lv)) => { const q = ref(lv, g); return { hp: q.atk * 5.4, dmg: q.hp * .09 }; };
-/** Rozdíl úrovní: na silnější příšery míň platí tvoje rány a jejich víc bolí. */
-export const edge = (hero, mob) => ({ deal: clamp(1 - .1 * (mob - hero), .2, 1.3), take: clamp(1 + .15 * (mob - hero), .4, 3.2) });
-/** Náčelníci a bossové: touch = obyčejná rána zblízka, spec = ohlášený útok, kterému se dá uhnout. mad = po kolika vteřinách se rozzuří, takže se nedají umlátit donekonečna. */
-export const CHIEF = { hp: 6.4, dmg: 1.35, touch: .5, spec: 1.45, mad: 40, xp: 15, first: 100, coins: 5, prize: 20 }, BOSS = { hp: 18, dmg: 1.4, touch: .6, spec: 1.35, mad: 90, xp: 40, first: 400, coins: 12, prize: 80 };
-/** Mapa je minihra: z příšer je hlavně surovina, XP a coiny dávají úkoly. Slabé příšery nedají skoro nic. */
-const worth = (lv, hero, a) => a[hero - lv <= 2 ? 0 : hero - lv <= 4 ? 1 : 2];
-export const mobXp = (lv, hero) => worth(lv, hero, [2, 1, 0]);
-export const mobCoins = (lv, hero) => .35 * coinScale(lv) * worth(lv, hero, [1, .5, 0]);
-export const matChance = (lv, hero, luck = 0) => worth(lv, hero, [.55, .3, .05]) * (1 + luck);
+/** Rozdíl úrovní: na silnější příšery míň platí tvoje rány a jejich víc bolí. Slabší příšery bolí rychle čím dál míň, takže starými tábory jde projít několika za sebou. */
+export const edge = (hero, mob) => { const d = mob - hero; return { deal: clamp(1 - .05 * d, .3, 1.4), take: d > 0 ? Math.min(2.2, 1 + .06 * d) : Math.max(.05, .8 ** -d) }; };
+/** Kolik z rány dá obyčejná příšera (naměřeno botem): celý tábor stejné úrovně stojí zhruba třetinu životů. A kolik při farmení, kdy už tábor jednou padl: na jedny životy jde projít zhruba tři. */
+export const BITE = .45, TAME = .27;
+/** Náčelníci a bossové: touch = obyčejná rána zblízka, spec = ohlášený útok, kterému se dá uhnout. mad = po kolika vteřinách se rozzuří, takže se nedají umlátit donekonečna. prize = coiny za první porážku, coins = za každou další. */
+export const CHIEF = { hp: 5.8, dmg: 1.35, touch: .22, spec: 1.75, mad: 60, xp: 15, first: 100, coins: 24, prize: 60 }, BOSS = { hp: 12.5, dmg: 1.35, touch: .28, spec: 1.6, mad: 110, xp: 40, first: 400, coins: 70, prize: 200 };
+/** Vyrovnání náčelníků a bossů (naměřeno botem): kolikrát silnější dostali být, aby byl každý pro hrdinu na úrovni tábora stejně těžký. Půlka jde do životů, půlka do ran. */
+export const EVEN = [[1.22, 1.64, 1.54, 1.96, .75, 1.35, .53], [1.35, 1.88, 1.88, 1.58, .79, 1.33, .58], [2.32, .84, 2.01, 1.76, 1.83, 1.65, .88], [2.48, 2.47, 1.51, 1.91, 1.68, 1.45, .92], [1.02, 1.79, 1.92, 1.86, 1.18, 1.61, .67], [2.09, 1.61, .96, 1.96, 1.33, 1.36, 1], [2.97, 1.84, 1.87, 1.83, .86, 1.33, .75], [1.68, 2.82, .8, 2.17, 1.58, 1.42, .82]];
+/** Úplně první náčelník je slabší než ostatní: první výhra má přijít hned první den, i když je úkolů jen pár. */
+const EASY = 1.8, ease = (z, c) => z || c ? 1 : EASY;
+export const evenOf = (z, c) => EVEN[z][c] / ease(z, c);
+/** Odhodlání: každý pád v novém táboře přidá do dalších pokusů pár procent k ránám, dokud tábor nepadne. Nikdo tak nezůstane stát navždy. */
+export const GRIT = .06, GRIT_MAX = 5;
+export const gritOf = S => GRIT * Math.min(GRIT_MAX, S.world.grit || 0);
+/** Hrdina, jakého hra na dané úrovni čeká, a jeho celková síla proti příšeře jiné úrovně. */
+const model = l => { const g = gearAt(l), q = ref(l, g); return { level: l, atk: q.atk / 1.05, hp: q.hp, red: 1 / 3.2, crit: (4 + l / 4 + CURVE.crit(g)) / 100, critDmg: 1.75 }; };
+const force = (h, lv) => { const e = edge(h.level, lv); return h.atk * (1 + h.crit * (h.critDmg - 1)) * e.deal * h.hp / (1 - h.red) / e.take; };
+/** Jak si hrdina stojí proti náčelníkovi tábora: 1 = přesně tak, jak hra čeká, běžný hráč pak vyhraje zhruba každý druhý pokus. */
+export const standing = (h, z, c, grit = 0) => { const Z = ZONES[z], boss = c === CAMPS, lv = boss ? Z.bossLv : Z.lv[c] + 1; return force(h, lv) * (1 + grit) * ease(z, c) / force(model(boss ? lv : lv - 1), lv); };
+/** Jaké úrovni hrdina odpovídá svou silou. S dobrou výbavou si troufne i na příšery nad svou úrovní, bez ní ani na ty svoje. */
+export const might = h => { let l = Math.max(1, h.level - 8); while (l < 99 && force(h, l + 1) >= force(model(l + 1), l + 1)) l++; return l; };
+export const HARD = [{ to: .8, name: 'moc silný', d: 3 }, { to: .93, name: 'těžký', d: 2 }, { to: 1.15, name: 'akorát', d: 1 }, { to: Infinity, name: 'snadný', d: 1 }];
+export const hardness = q => HARD.find(x => q < x.to);
+/** Jakou část výdělku dá příšera, nad kterou už hrdina vyrostl. Nejvíc se vyplácí poslední tábory. */
+export const pay = (lv, hero) => [1, .8, .6, .4, .25][clamp(hero - lv - 3, 0, 4)] * (hero - lv > 7 ? .6 : 1);
+/** Zkušenosti dávají hlavně úkoly. */
+export const mobXp = (lv, hero) => hero - lv <= 2 ? 2 : hero - lv <= 4 ? 1 : 0;
+export const mobCoins = (lv, hero) => 2 * coinScale(lv) * pay(lv, hero);
+export const matChance = (lv, hero, luck = 0) => .55 * pay(lv, hero) * (1 + luck);
+/** Kolik příšer je u jednoho tábora a kolik coinů dá, když se vyčistí celý znovu. */
+export const PACK = 9;
+export const campCoins = (z, c, hero) => { const Z = ZONES[z], boss = c === CAMPS, lv = boss ? Z.bossLv : Z.lv[c] + 1; return Math.round((boss ? BOSS.coins : CHIEF.coins) * coinScale(lv) * pay(lv, hero) + (boss ? 0 : PACK * mobCoins(Z.lv[c], hero))); };
 /** Barva čísla úrovně nad příšerou: šedá = nestojí za to, červená = zatím utíkej. */
 export const danger = (lv, hero) => { const d = lv - hero; return d >= 4 ? 3 : d >= 2 ? 2 : d >= -4 ? 1 : 0; };
 
@@ -277,17 +306,16 @@ export function towerEnemy(f) {
   return { ...foe(lv, boss ? 1.12 : Math.min(1, .57 + .07 * f)), id, boss, zone: zi, name: boss ? `Stín: ${BOSSES[id].name}` : mobName(id) };
 }
 export const tierAt = lv => clamp(ZONES.findIndex(q => lv <= q.bossLv) + 1 || 8, 1, 8);
-export function towerReward(f) { const lv = f, boss = f % 10 === 0; return { coins: Math.round((boss ? 40 : 8) * coinScale(lv)), xp: boss ? 200 : 50, mat: boss ? 12 : 4, tier: tierAt(lv), item: f % 5 === 0 }; }
+export function towerReward(f) { const lv = f, boss = f % 10 === 0; return { coins: Math.round((boss ? 60 : 15) * coinScale(lv)), xp: boss ? 200 : 50, mat: boss ? 12 : 4, tier: tierAt(lv), item: f % 5 === 0 }; }
 const DAILY = [
   ['Pondělní Mrzout', 'bear'], ['Úterní Únava', 'queen'], ['Středeční Stres', 'dragon'], ['Čtvrteční Chaos', 'dwarf'], ['Páteční Pokušení', 'pharaoh'], ['Sobotní Lenoch', 'boar'], ['Nedělní Nuda', 'vodnik']];
 /** Denní boss se měří s hrdinou, jaký zrovna je: s plnými životy vyhraje zhruba tři souboje ze čtyř. */
 export const dailyBoss = (day, h) => { const [name, id] = DAILY[dow(day)]; return { lv: h.level, hp: Math.round(h.atk * (1 + h.crit * (h.critDmg - 1)) * 7), atk: Math.round(h.hp / (1 - h.red) / 8.4), crit: .1, critDmg: 1.75, red: 0, id, name, boss: true }; };
-/** Výhra nad denním bossem navíc doplní všechny životy. */
-export const dailyReward = level => ({ coins: Math.round(30 * coinScale(level)), xp: 150, mat: 5, heal: 1 });
+export const dailyReward = level => ({ coins: Math.round(40 * coinScale(level)), xp: 150, mat: 5 });
 
 // ---------- Denní truhla: jediné místo s odměnou za celý den ----------
 // Každý sedmý den série je zlatá, každý třicátý legendární. Kus výbavy je v ní vždycky, většinou ale brak.
-export const CHEST = [{ name: 'Denní truhla', icon: 'chest0', coins: 40, xp: 400, mat: 5, potions: 1 }, { name: 'Zlatá truhla', icon: 'chest2', coins: 120, xp: 700, mat: 14, potions: 3 }, { name: 'Legendární truhla', icon: 'chest3', coins: 260, xp: 1200, mat: 24, potions: 5 }];
+export const CHEST = [{ name: 'Denní truhla', icon: 'chest0', coins: 90, xp: 400, mat: 5, potions: 0 }, { name: 'Zlatá truhla', icon: 'chest2', coins: 240, xp: 700, mat: 14, potions: 1 }, { name: 'Legendární truhla', icon: 'chest3', coins: 480, xp: 1200, mat: 24, potions: 2 }];
 export const chestKind = streak => streak > 0 && streak % 30 === 0 ? 2 : streak > 0 && streak % 7 === 0 ? 1 : 0;
 export const daysToGold = streak => 7 - streak % 7;
 /** Šance na epický kus roste s každou truhlou, ve které nebyl (dry), takže nikdo nečeká donekonečna. */
